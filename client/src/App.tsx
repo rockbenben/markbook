@@ -74,14 +74,19 @@ export default function App() {
   // 初值取自媒体查询——antd 的 onBreakpoint 只在断点「跨越」时触发,窄屏首次加载不会
   // 回调,故首屏折叠态须由此初始化,并辅以 matchMedia 监听处理后续 resize。
   const NARROW_QUERY = '(max-width: 991.98px)'
-  const [tocCollapsed, setTocCollapsed] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches,
-  )
+  const isNarrowViewport = () => typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches
+  const [tocCollapsed, setTocCollapsed] = useState(isNarrowViewport)
+  // 窄屏不能把 300px 目录塞进 flex 布局(正文只剩几十像素,一字一行),
+  // 此时目录改成覆盖式抽屉;用独立状态驱动,不能复用「折叠」判断。
+  const [narrow, setNarrow] = useState(isNarrowViewport)
   const tocBeforeImmersive = useRef(false)
   // 跟随窄/宽断点跨越自动折叠/展开(沉浸态下不干预,退出时由下方 effect 恢复)。
   useEffect(() => {
     const mq = window.matchMedia(NARROW_QUERY)
-    const onChange = (e: MediaQueryListEvent) => { if (!immersive) setTocCollapsed(e.matches) }
+    const onChange = (e: MediaQueryListEvent) => {
+      setNarrow(e.matches)
+      if (!immersive) setTocCollapsed(e.matches)
+    }
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [immersive])
@@ -196,6 +201,12 @@ export default function App() {
     wasEditing.current = !!editingId
   }, [editingId])
 
+  // 窄屏目录是抽屉:选中章节后关掉,把正文让回来。桌面侧栏保持常驻。
+  const jumpFromToc = (id: string) => {
+    window.dispatchEvent(new CustomEvent('cv:jump', { detail: id }))
+    if (narrow) setTocCollapsed(true)
+  }
+
   return (
     <ConfigProvider
       // antd 内置文案(分页/空态/弹窗按钮)此前没接 locale,一直是英文;现在跟界面语言走
@@ -218,24 +229,33 @@ export default function App() {
           ) : null}
           <Layout hasSider style={{ minHeight: 0, minWidth: 0 }}>
             {!immersive ? (
-              <Sider
-                width={300}
-                theme={theme}
-                breakpoint="lg"
-                collapsedWidth={0}
-                collapsed={tocCollapsed}
-                trigger={null}
-                onBreakpoint={(broken) => setTocCollapsed(broken)}
-                /* 右缘订线(书脊缝线,.mb-spine)替代实线边框;折叠为 0 宽时不渲染纹样 */
-                className={tocCollapsed ? undefined : 'mb-spine'}
-                style={{ overflowY: 'auto', height: '100%' }}
-              >
-                <TocPanel
-                  chapters={chapters}
-                  activeId={activeId}
-                  onJump={(id) => window.dispatchEvent(new CustomEvent('cv:jump', { detail: id }))}
-                />
-              </Sider>
+              narrow ? (
+                <Drawer
+                  placement="left"
+                  width={300}
+                  open={!tocCollapsed}
+                  onClose={() => setTocCollapsed(true)}
+                  title={t.toc}
+                  styles={{ body: { padding: 0 } }}
+                >
+                  <TocPanel chapters={chapters} activeId={activeId} onJump={jumpFromToc} />
+                </Drawer>
+              ) : (
+                <Sider
+                  width={300}
+                  theme={theme}
+                  breakpoint="lg"
+                  collapsedWidth={0}
+                  collapsed={tocCollapsed}
+                  trigger={null}
+                  onBreakpoint={(broken) => setTocCollapsed(broken)}
+                  /* 右缘订线(书脊缝线,.mb-spine)替代实线边框;折叠为 0 宽时不渲染纹样 */
+                  className={tocCollapsed ? undefined : 'mb-spine'}
+                  style={{ overflowY: 'auto', height: '100%' }}
+                >
+                  <TocPanel chapters={chapters} activeId={activeId} onJump={jumpFromToc} />
+                </Sider>
+              )
             ) : null}
             <Content style={{ height: '100%', minHeight: 0, minWidth: 0, position: 'relative' }}>
               <AggregatedView />

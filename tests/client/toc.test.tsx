@@ -41,6 +41,11 @@ describe('TocPanel', () => {
     fireEvent.click(screen.getByText('第二章'))
     expect(onJump).toHaveBeenCalledWith('b')
   })
+  it('过滤无匹配时给出空态,而不是留一块空白', () => {
+    render(<TocPanel chapters={chs} activeId="a" onJump={() => {}} />)
+    fireEvent.change(screen.getByPlaceholderText('过滤章节…'), { target: { value: '不存在的章节' } })
+    expect(screen.getByText('没有匹配的章节')).toBeTruthy()
+  })
 
   describe('当前章定位(多卷)', () => {
     let scrollSpy: ReturnType<typeof vi.fn>

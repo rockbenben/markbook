@@ -6,6 +6,7 @@ import type { Chapter } from '../../../shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { fmt } from '../i18n'
+import { apiErrorText } from '../i18n/errors'
 import { ChapterLabel } from './ChapterLabel'
 import { TocTree } from './TocTree'
 
@@ -43,6 +44,7 @@ function buildItems(
 
 export function TocPanel({ chapters, activeId, onJump }: Props) {
   const t = useStore((s) => s.t)
+  const lang = useStore((s) => s.lang)
   const { message } = App.useApp()
   const ref = useRef<HTMLDivElement>(null)
   const [filter, setFilter] = useState('')
@@ -68,7 +70,7 @@ export function TocPanel({ chapters, activeId, onJump }: Props) {
       await api.createChapter({ title, afterId: activeId ?? undefined })
       setCreateOpen(false); setCreateTitle('')
     } catch (e: any) {
-      message.error(e?.body?.message ?? t.actionFailed) // 失败保持弹窗,便于用户修正
+      message.error(apiErrorText(e, lang, t.actionFailed)) // 失败保持弹窗,便于用户修正
     } finally { setBusy(false) }
   }
   const doRename = async () => {
@@ -79,7 +81,7 @@ export function TocPanel({ chapters, activeId, onJump }: Props) {
       await api.renameChapter(renameTarget.id, title)
       setRenameTarget(null)
     } catch (e: any) {
-      message.error(e?.body?.message ?? t.actionFailed)
+      message.error(apiErrorText(e, lang, t.actionFailed))
     } finally { setBusy(false) }
   }
   const doDelete = async () => {
@@ -89,7 +91,7 @@ export function TocPanel({ chapters, activeId, onJump }: Props) {
       await api.deleteChapter(deleteTarget.id)
       setDeleteTarget(null)
     } catch (e: any) {
-      message.error(e?.body?.message ?? t.actionFailed)
+      message.error(apiErrorText(e, lang, t.actionFailed))
     } finally { setBusy(false) }
   }
 
@@ -199,7 +201,9 @@ export function TocPanel({ chapters, activeId, onJump }: Props) {
           </Tooltip>
         ) : null}
       </div>
-      {sortMode === 'manual' ? (
+      {filter.trim() && filtered.length === 0 ? (
+        <div className="mb-toc-empty">{t.noFilteredChapters}</div>
+      ) : sortMode === 'manual' ? (
         <TocTree
           chapters={filtered}
           activeId={activeId}

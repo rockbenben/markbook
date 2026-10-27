@@ -189,6 +189,7 @@ export interface UIStrings {
   /* 目录面板 */
   actionFailed: string;
   filterChapters: string;
+  noFilteredChapters: string;
   chapterTitle: string;
   newTitle: string;
   deleteChapter: string;

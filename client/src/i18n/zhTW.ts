@@ -173,6 +173,7 @@ export const zhTW: UIStrings = {
 
   actionFailed: "操作失敗",
   filterChapters: "篩選章節…",
+  noFilteredChapters: "沒有符合的章節",
   chapterTitle: "章節標題",
   newTitle: "新的標題",
   deleteChapter: "刪除章節",

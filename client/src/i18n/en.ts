@@ -168,6 +168,7 @@ export const en: UIStrings = {
 
   actionFailed: "Action failed",
   filterChapters: "Filter chapters…",
+  noFilteredChapters: "No matching chapters",
   chapterTitle: "Chapter title",
   newTitle: "New title",
   deleteChapter: "Delete chapter",

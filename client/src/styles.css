@@ -317,6 +317,9 @@ pre.raw { white-space: pre-wrap; font-family: ui-monospace, monospace; backgroun
   background-repeat: no-repeat;
 }
 
+/* 目录过滤无匹配:不要留一块空白,让人以为目录坏了/书空了。 */
+.mb-toc-empty { padding: 24px 12px; text-align: center; color: var(--muted); font-size: 13px; }
+
 /* 目录行的章节操作触发器:常驻可见(触屏没有 hover,藏起来等于没收重命名/删除),
    但用 --muted 而非「主色 + 0.55 透明度」——后者量出来约 2.8:1,低于非文本 3:1 门槛。 */
 .cv-toc-actions { color: var(--muted); }

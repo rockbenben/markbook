@@ -167,6 +167,7 @@ export const zh: UIStrings = {
 
   actionFailed: "操作失败",
   filterChapters: "过滤章节…",
+  noFilteredChapters: "没有匹配的章节",
   chapterTitle: "章节标题",
   newTitle: "新的标题",
   deleteChapter: "删除章节",
