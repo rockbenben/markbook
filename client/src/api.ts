@@ -98,7 +98,16 @@ const serverApi: Backend = {
   // 服务端不再持久化配置;最近来源由本浏览器(localStorage)维护并在响应里补上。
   getConfig: async () => {
     const cfg = await cvFetch('/api/config').then(json<AppConfig>)
-    return { ...cfg, recentRoots: loadBrowserConfig().recentRoots }
+    const cur = loadBrowserConfig()
+    // 服务端当前的书库也要记进「最近打开」:只有本浏览器自己切过库才记一条,
+    // 于是「服务端启动时那本 → 切到别的书」之后,那本再也回不去了(列表里只有切过去的那本)。
+    // 只在本浏览器还没记住过书库时补记 —— 记住过的那本由 restore() 恢复,别跟它抢。
+    if (cfg.root && !cur.root) {
+      const recentRoots = pushRecentRoot(cur.recentRoots, cfg.root)
+      saveBrowserConfig({ root: cfg.root, recentRoots })
+      return { ...cfg, recentRoots }
+    }
+    return { ...cfg, recentRoots: cur.recentRoots }
   },
   setConfig: (patch) => putConfig(patch),
   // 最近来源:服务端模式以本浏览器记住的 recentRoots(路径数组)为准,与静态版共用顶栏入口。
