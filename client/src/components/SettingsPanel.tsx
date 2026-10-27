@@ -3,6 +3,7 @@ import { Alert, App, Form, Input, Modal, Select, Spin, Typography } from 'antd'
 import { api } from '../api'
 import { useStore } from '../store'
 import { LANGS, LANG_LABELS } from '../i18n'
+import { apiErrorText } from '../i18n/errors'
 import { SourcePicker } from './SourcePicker'
 import type { AppConfig, SortMode } from '../../../shared/types'
 
@@ -80,7 +81,8 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     } catch (e) {
       const err = e as { body?: { message?: string }; errorFields?: unknown }
       if (err.errorFields) { setBusy(false); return } // 表单校验失败:保持打开
-      const msg = err.body?.message ?? t.applyFailed
+      // 服务端的错误说明是中文硬编码;按错误码取界面语言自己的说法,英文界面不再中英混排。
+      const msg = apiErrorText(e, lang, t.applyFailed)
       setError(msg); message.error(msg)
     } finally {
       setBusy(false)

@@ -4,6 +4,7 @@ import { FolderOutlined, FileTextOutlined, UpOutlined } from '@ant-design/icons'
 import type { TreeDataNode } from 'antd'
 import { api } from '../api'
 import { useStore } from '../store'
+import { apiErrorText } from '../i18n/errors'
 
 /** 不可变更新:把 key 节点的 children 设为给定值。 */
 function setNodeChildren(list: TreeDataNode[], key: React.Key, children: TreeDataNode[]): TreeDataNode[] {
@@ -44,6 +45,7 @@ interface Props {
  */
 export function DirectoryBrowser({ initialPath, onSelect }: Props) {
   const t = useStore((s) => s.t)
+  const lang = useStore((s) => s.lang)
   // 默认收起:整棵树展开会把设置弹窗顶到比视口还高,主操作键「应用」落在屏外 ——
   // 而第一次配置书库的人最需要看到这个键。
   // 顺带:没展开就不请求 /api/browse,不再每次打开设置就列一遍目录。
@@ -65,7 +67,7 @@ export function DirectoryBrowser({ initialPath, onSelect }: Props) {
       setParent(b.parent)
       setDrives(b.drives ?? [])
     } catch (e) {
-      setError((e as { body?: { message?: string } }).body?.message ?? t.browseFailed)
+      setError(apiErrorText(e, lang, t.browseFailed))
     }
   }
 
@@ -75,7 +77,7 @@ export function DirectoryBrowser({ initialPath, onSelect }: Props) {
       const b = await api.browse(node.key as string)
       setTreeData((origin) => setNodeChildren(origin, node.key, childrenOf(b.path, b.dirs, b.files)))
     } catch (e) {
-      setError((e as { body?: { message?: string } }).body?.message ?? t.browseFailed)
+      setError(apiErrorText(e, lang, t.browseFailed))
     }
   }
 

@@ -293,6 +293,21 @@ describe('ChapterStore — 章节管理(目录模式)', () => {
     expect(onDisk).toBe('# 新的章节\n\n')
   })
 
+  it('createChapter 放在 afterId 所在卷目录,不会跑到根目录', async () => {
+    await mkdir(path.join(dir, '卷一'), { recursive: true })
+    await writeFile(path.join(dir, '卷一', '第1章.md'), '# 第1章\n甲正文')
+    const store = new ChapterStore({ root: dir, ignore: DEFAULT_IGNORE, sortMode: 'path', titleSource: 'heading' })
+    await store.rebuild()
+    const after = store.list().find(c => c.path === '卷一/第1章.md')!
+    await store.createChapter({ title: '第2章', afterId: after.id })
+    await store.rebuild()
+    const created = store.list().find(c => c.path === '卷一/第2章.md')
+    expect(created?.volume).toBe('卷一')
+    expect(await readFile(path.join(dir, '卷一', '第2章.md'), 'utf8')).toBe('# 第2章\n\n')
+    // 根目录同名文件是另一章,不能被新章覆盖
+    expect(await readFile(path.join(dir, '第2章.md'), 'utf8')).toBe('# 第2章\n乙正文')
+  })
+
   it('createChapter 清洗非法文件名字符并保证唯一', async () => {
     const store = new ChapterStore({ root: dir, ignore: DEFAULT_IGNORE, sortMode: 'global', titleSource: 'heading' })
     await store.rebuild()

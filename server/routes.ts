@@ -91,7 +91,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 
   app.get<{ Params: { id: string } }>('/api/chapters/:id/raw', async (req, reply) => {
     const abs = store.absOf(req.params.id)
-    if (!abs) return reply.code(404).send({ error: 'not found', message: '章节不存在' })
+    if (!abs) return reply.code(404).send({ error: 'chapter_not_found', message: '章节不存在' })
     if (store.isSingleFile()) {
       // 单文件:返回 section 正文 + 整文件 mtime(作为编辑器 baseMtime,匹配 saveChapter 的冲突检查)。
       const [content, s] = await Promise.all([store.readContent(req.params.id), stat(abs)])
@@ -102,7 +102,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 
   app.put<{ Params: { id: string }; Body: SaveRequest }>('/api/chapters/:id', async (req, reply) => {
     const abs = store.absOf(req.params.id)
-    if (!abs) return reply.code(404).send({ error: 'not found', message: '章节不存在' })
+    if (!abs) return reply.code(404).send({ error: 'chapter_not_found', message: '章节不存在' })
     guard.mark(abs, now())
     try {
       const res = await store.saveChapter(req.params.id, req.body.content, req.body.baseMtime)
@@ -141,7 +141,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   app.put<{ Params: { id: string }; Body: { title?: string } }>('/api/chapters/:id/rename', async (req, reply) => {
     const title = (req.body?.title ?? '').trim()
     if (!title) return reply.code(400).send({ error: 'empty_title', message: '标题不能为空' })
-    if (!store.absOf(req.params.id)) return reply.code(404).send({ error: 'not found', message: '章节不存在' })
+    if (!store.absOf(req.params.id)) return reply.code(404).send({ error: 'chapter_not_found', message: '章节不存在' })
     const oldAbs = store.absOf(req.params.id)!
     const newAbs = await store.renameChapter(req.params.id, title)
     guard.mark(oldAbs, now())
@@ -154,7 +154,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   })
 
   app.delete<{ Params: { id: string } }>('/api/chapters/:id', async (req, reply) => {
-    if (!store.absOf(req.params.id)) return reply.code(404).send({ error: 'not found', message: '章节不存在' })
+    if (!store.absOf(req.params.id)) return reply.code(404).send({ error: 'chapter_not_found', message: '章节不存在' })
     const abs = await store.deleteChapter(req.params.id)
     guard.mark(abs, now())
     await store.rebuild()
@@ -177,7 +177,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     try {
       pattern = new RegExp(useRegex ? find : escapeRegExp(find), 'g')
     } catch (e) {
-      return reply.code(400).send({ error: 'invalid_regex', message: '正则表达式无效：' + (e as Error).message })
+      return reply.code(400).send({ error: 'invalid_regex', message: '正则表达式无效', detail: (e as Error).message })
     }
     // 字面模式下,替换串里的 $ 必须转义:String.replace 会把 $$、$&、$` 等当特殊模式,
     // 不转义会损坏含 $ 的字面替换(如 markdown 行间公式 $$ 被吞成 $)。正则模式保留 $ 反向引用语义。
@@ -357,7 +357,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   app.put<{ Body: { order?: unknown } }>('/api/order', async (req, reply) => {
     const order = req.body?.order
     if (!Array.isArray(order) || order.some((x) => typeof x !== 'string')) {
-      return reply.code(400).send({ error: 'invalid_field', message: '顺序必须是字符串数组' })
+      return reply.code(400).send({ error: 'invalid_order', message: '顺序必须是字符串数组' })
     }
     store.setManualOrder(order as string[])
     // 轻量广播:仅重排,不发 reset(避免客户端清正文缓存 / 重置滚动位置)。
@@ -373,7 +373,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 
     if (body.root != null) {
       if (typeof body.root !== 'string') {
-        return reply.code(400).send({ error: 'invalid_field', message: '根路径无效' })
+        return reply.code(400).send({ error: 'invalid_root_field', message: '根路径无效' })
       }
       const root = normalizeRoot(body.root)
       if (!allowed(root)) {
@@ -393,21 +393,21 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 
     if (body.sortMode != null) {
       if (body.sortMode !== 'path' && body.sortMode !== 'global' && body.sortMode !== 'volume' && body.sortMode !== 'manual') {
-        return reply.code(400).send({ error: 'invalid_field', message: '排序方式无效' })
+        return reply.code(400).send({ error: 'invalid_sort_mode', message: '排序方式无效' })
       }
       patch.sortMode = body.sortMode
     }
 
     if (body.titleSource != null) {
       if (body.titleSource !== 'heading' && body.titleSource !== 'filename') {
-        return reply.code(400).send({ error: 'invalid_field', message: '标题来源无效' })
+        return reply.code(400).send({ error: 'invalid_title_source', message: '标题来源无效' })
       }
       patch.titleSource = body.titleSource
     }
 
     if (body.ignore != null) {
       if (!Array.isArray(body.ignore) || body.ignore.some((x) => typeof x !== 'string')) {
-        return reply.code(400).send({ error: 'invalid_field', message: '忽略规则必须是字符串数组' })
+        return reply.code(400).send({ error: 'invalid_ignore', message: '忽略规则必须是字符串数组' })
       }
       patch.ignore = body.ignore
     }

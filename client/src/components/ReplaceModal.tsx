@@ -4,6 +4,7 @@ import { SwapOutlined } from '@ant-design/icons'
 import { api } from '../api'
 import { useStore } from '../store'
 import { fmt, LOCALE_TAG } from '../i18n'
+import { apiErrorText } from '../i18n/errors'
 
 type Preview = { total: number; chapters: { id: string; title: string; count: number }[] } | null
 
@@ -33,7 +34,7 @@ export function ReplaceModal() {
       setPreview({ total: res.total, chapters: res.chapters ?? [] })
     } catch (e: any) {
       setPreview(null)
-      message.error(e?.body?.message ?? t.previewFailed)
+      message.error(apiErrorText(e, lang, t.previewFailed))
     } finally {
       setBusy(false)
     }
@@ -54,7 +55,7 @@ export function ReplaceModal() {
           message.success(fmt(t.replacedSummary, { chapters: res.replaced ?? 0, total: nf(res.total) }))
           close()
         } catch (e: any) {
-          message.error(e?.body?.message ?? t.replaceFailed)
+          message.error(apiErrorText(e, lang, t.replaceFailed))
         } finally {
           setBusy(false)
         }

@@ -315,8 +315,13 @@ export class ChapterStore {
     return this.run(async () => {
       if (!this.singleFile) {
         const ext = '.md'
-        const name = uniqueName(await readdir(this.cfg.root), safeBaseName(title), ext)
-        const abs = path.join(this.cfg.root, name)
+        // 新章放在当前章所在目录(= 卷)。afterId 由 TOC 传入;忽略它会把新章
+        // 一律写进根目录,按路径排序时它会跑到全书最前面,而不是当前卷里。
+        const after = opts.afterId ? this.byId.get(opts.afterId) : undefined
+        const dirRel = after?.path.includes('/') ? after.path.slice(0, after.path.lastIndexOf('/')) : ''
+        const targetDir = dirRel ? path.join(this.cfg.root, ...dirRel.split('/')) : this.cfg.root
+        const name = uniqueName(await readdir(targetDir), safeBaseName(title), ext)
+        const abs = path.join(targetDir, name)
         await writeFile(abs, `# ${title}\n\n`, 'utf8')
         return abs
       }

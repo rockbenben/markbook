@@ -4,6 +4,7 @@ import { ClearOutlined } from '@ant-design/icons'
 import { useStore } from '../store'
 import { api } from '../api'
 import { fmt, type UIStrings } from '../i18n'
+import { apiErrorText } from '../i18n/errors'
 import { tidyText, type TidyOptions } from '../../../core/tidy'
 
 // 选项元数据:默认开「安全」项,关「opinionated / 略有误伤风险」项。
@@ -49,6 +50,7 @@ const eol = (s: string) => s.replace(/\r\n?/g, '\n')
 export function TidyModal() {
   const { message, modal } = App.useApp()
   const t = useStore((s) => s.t)
+  const lang = useStore((s) => s.lang)
   const [open, setOpen] = useState(false)
   const [opts, setOpts] = useState<TidyOptions>(DEFAULTS)
   const [busy, setBusy] = useState(false)
@@ -81,7 +83,7 @@ export function TidyModal() {
       message.success(t.tidyDoneChapter)
       setOpen(false)
     } catch (e: any) {
-      message.error(e?.body?.message ?? t.tidyFailed)
+      message.error(apiErrorText(e, lang, t.tidyFailed))
     } finally { setBusy(false) }
   }
 
@@ -99,7 +101,7 @@ export function TidyModal() {
           message.success(res.changed > 0 ? fmt(t.tidyDoneFiles, { count: res.changed }) : t.tidyNoChange)
           setOpen(false)
         } catch (e: any) {
-          message.error(e?.body?.message ?? t.tidyFailed)
+          message.error(apiErrorText(e, lang, t.tidyFailed))
         } finally { setBusy(false) }
       },
     })

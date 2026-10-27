@@ -119,7 +119,7 @@ describe('routes', () => {
   it('PUT /api/config 用非法 sortMode 返回 400 且不改配置', async () => {
     const res = await app.inject({ method: 'PUT', url: '/api/config', payload: { sortMode: 'bogus' } })
     expect(res.statusCode).toBe(400)
-    expect(res.json()).toMatchObject({ error: 'invalid_field' })
+    expect(res.json()).toMatchObject({ error: 'invalid_sort_mode' })
     const cfg = (await app.inject({ method: 'GET', url: '/api/config' })).json()
     expect(cfg.sortMode).not.toBe('bogus')
   })
@@ -127,7 +127,7 @@ describe('routes', () => {
     const before = (await app.inject({ method: 'GET', url: '/api/config' })).json()
     const res = await app.inject({ method: 'PUT', url: '/api/config', payload: { ignore: 'x' } })
     expect(res.statusCode).toBe(400)
-    expect(res.json()).toMatchObject({ error: 'invalid_field' })
+    expect(res.json()).toMatchObject({ error: 'invalid_ignore' })
     const after = (await app.inject({ method: 'GET', url: '/api/config' })).json()
     expect(after.ignore).toEqual(before.ignore)
   })

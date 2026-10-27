@@ -39,6 +39,18 @@ describe('BrowserBackend editing (folder mode)', () => {
     expect((await be.chapters()).map((c) => c.title)).toContain('丙')
   })
 
+  it('createChapter 放在 afterId 所在卷目录,不会跑到根目录', async () => {
+    localStorage.clear()
+    const seed = [{ path: '卷一/第1章.md', content: '# 第1章\n甲正文', mtime: 100 }]
+    const fs = makeFs(Object.fromEntries(seed.map((e) => [e.path, { content: e.content, mtime: e.mtime }])))
+    const be = new BrowserBackend()
+    be.loadEntries(fs.root, seed)
+    const afterId = await idOf(be, '卷一/第1章.md')
+    await be.createChapter({ title: '第2章', afterId })
+    expect(fs.files.get('卷一/第2章.md')!.content).toBe('# 第2章\n\n')
+    expect(fs.files.has('第2章.md')).toBe(false)
+  })
+
   it('renameChapter:有 # 标题则改正文、文件名不变', async () => {
     const { be, fs } = setup()
     await be.renameChapter(await idOf(be, 'a.md'), '甲改')
@@ -141,5 +153,16 @@ describe('BrowserBackend editing (folder mode)', () => {
     const ids = (await be.chapters()).map(c => c.id)
     await be.setOrder([ids[1], ids[0]])
     expect((await be.chapters()).map(c => c.id)).toEqual([ids[1], ids[0]])
+  })
+
+  /**
+   * 静态版不支持目录浏览:错误里要带**错误码**。
+   *
+   * 没有码时界面只能回落到一句笼统的「浏览失败」,把「静态模式不支持」这层
+   * 信息说没了 —— 用户以为自己操作错了,其实换个模式就行。
+   */
+  it('browse 抛出的错误带错误码 browse_unavailable', async () => {
+    const { be } = setup()
+    await expect(be.browse()).rejects.toMatchObject({ body: { error: 'browse_unavailable' } })
   })
 })

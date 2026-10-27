@@ -21,10 +21,16 @@ import { SAMPLE_BOOK } from '../i18n/sample'
 
 type RootHandle = DirHandleLike & WritableDirHandleLike
 
+// 失败形状与服务端一致:带**错误码**的 body,界面才能按当前语言给出说明
+// (只有 message 时客户端只能回落到一句笼统的「操作失败」)。
 const conflict = (diskMtime: number) =>
-  Object.assign(new Error('conflict'), { status: 409, body: { diskMtime, message: TABLES[loadLang()].diskChangedRejected } })
-const badRequest = (message: string) =>
-  Object.assign(new Error(message), { status: 400, body: { message } })
+  Object.assign(new Error('conflict'), { status: 409, body: { diskMtime, error: 'conflict', message: TABLES[loadLang()].diskChangedRejected } })
+const badRequest = (error: string, message: string, detail?: string) =>
+  Object.assign(new Error(message), { status: 400, body: { error, message, detail } })
+// 当前模式不支持的操作:同样带**错误码**的 body —— 界面才能按当前语言给出说明
+// (没有码时客户端只能回落到一句笼统的「浏览失败」,把「静态模式不支持」说没了)。
+const unsupported = (error: string, message: string) =>
+  Object.assign(new Error(message), { body: { error, message } })
 
 export class BrowserBackend implements Backend {
   readonly mode = 'browser' as const
@@ -88,8 +94,11 @@ export class BrowserBackend implements Backend {
   }
   private requireDir(): RootHandle { if (!this.dirHandle) throw new Error(TABLES[loadLang()].noFolderChosen); return this.dirHandle }
   private requireFile(): FileHandleRW { if (!this.fileHandle) throw new Error(TABLES[loadLang()].readOnlyMode); return this.fileHandle }
-  private topLevelNames(exclude?: string): string[] {
-    return this.entries.filter((e) => !e.path.includes('/') && e.path !== exclude).map((e) => e.path)
+  /** 某个目录前缀下的直接子项名(用于判重名);prefix 为 '' 表示根目录。 */
+  private siblingsOf(dirPrefix: string): string[] {
+    return this.entries
+      .filter((e) => e.path.startsWith(dirPrefix) && !e.path.slice(dirPrefix.length).includes('/'))
+      .map((e) => e.path.slice(dirPrefix.length))
   }
 
   // ── 只读查询 ──
@@ -263,20 +272,24 @@ export class BrowserBackend implements Backend {
 
   async createChapter(body: { title: string; afterId?: string }): Promise<{ ok: boolean }> {
     const title = body.title.trim()
-    if (!title) throw badRequest(TABLES[loadLang()].titleRequired)
+    if (!title) throw badRequest('empty_title', TABLES[loadLang()].titleRequired)
     if (this.single) { await this.commitSingle(this.single.createSection(title)); return { ok: true } }
     const handle = this.requireDir()
-    const name = uniqueName(this.topLevelNames(), safeBaseName(title), '.md')
+    // 与服务端一致:新章放进当前章所在目录(= 卷);没有当前章时写根目录。
+    const afterRel = body.afterId ? this.store.pathOf(body.afterId) : undefined
+    const dirPrefix = afterRel?.includes('/') ? afterRel.slice(0, afterRel.lastIndexOf('/') + 1) : ''
+    const name = uniqueName(this.siblingsOf(dirPrefix), safeBaseName(title), '.md')
+    const rel = dirPrefix + name
     const content = `# ${title}\n\n`
-    const mtime = await writeFileAt(handle, name, content)
-    this.entries.push({ path: name, content, mtime })
+    const mtime = await writeFileAt(handle, rel, content)
+    this.entries.push({ path: rel, content, mtime })
     this.reloadFolder(); this.broadcast()
     return { ok: true }
   }
 
   async renameChapter(id: string, title: string): Promise<{ ok: boolean }> {
     const trimmed = title.trim()
-    if (!trimmed) throw badRequest(TABLES[loadLang()].titleRequired)
+    if (!trimmed) throw badRequest('empty_title', TABLES[loadLang()].titleRequired)
     if (this.single) { await this.commitSingle(this.single.renameSection(id, trimmed)); return { ok: true } }
     const handle = this.requireDir()
     const rel = this.store.pathOf(id)
@@ -325,10 +338,10 @@ export class BrowserBackend implements Backend {
 
   async replace(body: { find: string; replace: string; useRegex?: boolean; dryRun?: boolean }): Promise<ReplaceResult> {
     const { find, replace, useRegex = false, dryRun = false } = body
-    if (!find) throw badRequest(TABLES[loadLang()].findEmpty)
+    if (!find) throw badRequest('empty_find', TABLES[loadLang()].findEmpty)
     let re: RegExp
     try { re = new RegExp(useRegex ? find : escapeRegExp(find), 'g') } catch (err) {
-      throw badRequest(fmt(TABLES[loadLang()].regexInvalid, { message: (err as Error).message }))
+      throw badRequest('invalid_regex', fmt(TABLES[loadLang()].regexInvalid, { message: (err as Error).message }), (err as Error).message)
     }
     // 字面模式下转义替换串里的 $:String.replace 会把 $$、$&、$` 等当特殊模式,
     // 不转义会损坏含 $ 的字面替换(如 markdown 行间公式 $$)。正则模式保留 $ 语义。
@@ -415,7 +428,7 @@ export class BrowserBackend implements Backend {
     }
   }
 
-  async browse(): Promise<BrowseResult> { throw new Error(TABLES[loadLang()].browseUnavailable) }
+  async browse(): Promise<BrowseResult> { throw unsupported('browse_unavailable', TABLES[loadLang()].browseUnavailable) }
   exportUrl(): string | null { return null }
 
   async exportToBlob(format: string, scope?: string): Promise<{ blob: Blob; filename: string } | null> {
