@@ -91,7 +91,12 @@ export function highlightInContainer(container: HTMLElement, query: string, focu
   // 滚动目标:优先 focusEl 内的首个命中(跳转到的那一章),否则全局首个。
   const target = (focusEl && domRanges.find((r) => focusEl.contains(r.startContainer))) || domRanges[0]
   // 就近用命中所在元素 scrollIntoView(Range 本身无该方法)。
-  target.startContainer.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  // 用 'start'(命中滚到视口顶)而不是 'center':浏览器/编辑器的查找惯例就是把命中放到
+  // 视口顶部;更要紧的是「当前章」按章标题的位置判定(标题落在视口上沿之上 80px 内
+  // 的那一章),居中会把章标题停在视口上半部分,滚动侦测便把当前章判成上一章 ——
+  // 搜索跳转后右下角的编辑/书签就落在上一章,用户改的是别的文件。
+  // 滚到顶部则章标题落到视口之外,判定与跳转目标一致。
+  target.startContainer.parentElement?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   return domRanges.length
 }
 
@@ -99,4 +104,45 @@ export function highlightInContainer(container: HTMLElement, query: string, focu
 export function clearHighlight(): void {
   const registry = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights
   registry?.delete(HIGHLIGHT_NAME)
+}
+
+/**
+ * 排队一次章内高亮,并允许被后来的请求作废。
+ *
+ * 章节正文是异步载入的:搜索跳过去时目标章可能还没挂载,所以要延迟一点再标,
+ * 标不到就再试几次。
+ *
+ * 关键在「作废」:查询词一改(用户接着搜别的),先前排队的重试必须就此失效 ——
+ * 否则它落地时照着**旧词**标一遍,满篇黄底标着一个输入框里已经不存在的词,
+ * 而输入框里的 × 已经清不掉它(清理只发生在查询词变化的那一刻)。
+ *
+ * 判定用本地序号:每次新请求自增一个号,号对不上的重试直接放弃。
+ *
+ * @param container    正文容器
+ * @param id           目标章 id(空则全书标)
+ * @param query        查询词
+ * @param token        本次请求的序号
+ * @param currentToken 取当前最新序号(每次新请求自增)
+ */
+export function scheduleHighlight(opts: {
+  container: HTMLElement
+  id: string
+  query: string
+  token: number
+  currentToken: () => number
+  delay?: number
+  retries?: number
+}): void {
+  const { container, id, query, token, currentToken } = opts
+  const delay = opts.delay ?? 300
+  const retries = opts.retries ?? 4
+  const tryHL = (attempt: number) => {
+    // 已被后来的请求取代 → 这次重试不能再落地(否则会照着旧词标)。
+    if (token !== currentToken()) return
+    // 目标章可能尚未挂载:未找到或未命中则短暂重试,以便定位到「该章」的首个命中。
+    const focusEl = id ? container.querySelector(`[data-chapter-id="${id}"]`) : null
+    const n = highlightInContainer(container, query, focusEl)
+    if ((n === 0 || (id && !focusEl)) && attempt < retries) setTimeout(() => tryHL(attempt + 1), 200)
+  }
+  setTimeout(() => tryHL(0), delay)
 }

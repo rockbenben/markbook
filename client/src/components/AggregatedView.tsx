@@ -5,7 +5,7 @@ import GithubSlugger from 'github-slugger'
 import { useStore } from '../store'
 import { CJK_WORDMARK } from '../i18n'
 import { api } from '../api'
-import { highlightInContainer, clearHighlight } from '../highlight'
+import { clearHighlight, scheduleHighlight } from '../highlight'
 import { cleanBody, extractHeadings } from '../../../core/render'
 import { BrandMark } from './BrandMark'
 import { ChapterItem } from './ChapterItem'
@@ -48,6 +48,23 @@ function activeFromDom(scroller: HTMLElement, anchor = 80): string | null {
   return current
 }
 
+/**
+ * 显式跳转后的「当前章」怎么定。
+ *
+ * 跳转落点常在上一章的尾巴上(虚拟列表的条目高度随正文异步载入而变,scrollToIndex
+ * 的落点按旧高度算),此时滚动侦测算出的会是上一章 —— 于是状态栏、目录高亮、
+ * 右下角的编辑/书签全指向上 一章,用户看着第二章点编辑却打开了第一章。
+ *
+ * 所以:显式跳转后以目标为准;只要算出的还是「目标的前一章」(读者还没走开),
+ * 继续用目标;读者翻到别处,就把决定权交还给侦测。
+ */
+export function resolveActiveChapter(pinned: string | null, computed: string | null, ids: string[]): string | null {
+  if (!pinned || computed === pinned) return computed
+  const pi = ids.indexOf(pinned)
+  const ci = ids.indexOf(computed)
+  return pi >= 0 && ci === pi - 1 ? pinned : computed
+}
+
 export function AggregatedView() {
   const t = useStore((s) => s.t)
   const lang = useStore((s) => s.lang)
@@ -64,6 +81,11 @@ export function AggregatedView() {
   // 短文档(不滚动)将永远停在 activeId=null,导致翻章/书签/编辑浮钮全部禁用。
   // 用 state 驱动 effect:容器一旦挂上即重跑,立刻 onScroll() 选出首章。
   const [scrollerEl, setScrollerEl] = useState<HTMLElement | null>(null)
+  // 显式跳转后钉住的「当前章」(见 cv:jump / onScroll)。
+  const pinnedRef = useRef<string | null>(null)
+  // 高亮请求的本地序号:每次收到 cv:highlight(含「取消」)都自增,
+  // 用来作废上一次还排着队的重试(见 scheduleHighlight)。
+  const hlTokenRef = useRef(0)
 
   // 记忆化阅读样式:setActive 每帧滚动都会重渲染本组件,避免每次重建对象传给 Virtuoso style 造成抖动。
   const readingStyle = useMemo(
@@ -83,6 +105,12 @@ export function AggregatedView() {
   const chaptersRef = useRef<Chapter[]>(chapters)
   chaptersRef.current = chapters
 
+  // 章节 id 列表:滚动每帧都要用(判定「当前章」是第几章)。
+  // 单独缓存一份 —— 免得每帧 map 出一个新数组。
+  const chapterIds = useMemo(() => chapters.map((c) => c.id), [chapters])
+  const chapterIdsRef = useRef(chapterIds)
+  chapterIdsRef.current = chapterIds
+
   // 当前 root(用于命名空间化位置 key)。从 config 拉取;root 变化(切库/reset)后重置恢复守卫。
   const [root, setRoot] = useState<string | null>(null)
   useEffect(() => {
@@ -93,7 +121,8 @@ export function AggregatedView() {
     refresh()
     // reset 多为切库/全量重建:重新读取 root,以便切换书库后命名空间随之更新;
     // 同时清掉上一本书残留的搜索高亮。
-    const onReset = () => { refresh(); clearHighlight() }
+    // 序号也自增:正文重排后,还排着队的那次高亮若落地,会照着旧词在新书上再标一遍。
+    const onReset = () => { refresh(); clearHighlight(); hlTokenRef.current++ }
     window.addEventListener('cv:reset', onReset)
     return () => { alive = false; window.removeEventListener('cv:reset', onReset) }
   }, [])
@@ -140,6 +169,12 @@ export function AggregatedView() {
       const index = chaptersRef.current.findIndex((c) => c.id === id)
       if (index < 0) return
       ref.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' })
+      // 跳转目标即「当前章」:虚拟列表的条目高度随正文异步载入而变,落点常差出
+      // 两百来像素 —— 章标题停在视口上沿之下,滚动侦测会把当前章判成上一章,
+      // 右下角的编辑/书签就落到别的文件(用户看着第二章,点编辑却打开了第一章)。
+      // 这里钉住目标,读者翻到别处再交还给侦测(见下方 onScroll 的处理)。
+      pinnedRef.current = id
+      setActive(id)
     }
     window.addEventListener('cv:jump', h)
     return () => window.removeEventListener('cv:jump', h)
@@ -150,17 +185,23 @@ export function AggregatedView() {
   useEffect(() => {
     const onHighlight = (e: Event) => {
       const { id, q } = (e as CustomEvent<{ id: string; q: string }>).detail ?? { id: '', q: '' }
+      // 任何一次高亮请求(含 q 为空的「取消」)都自增序号:
+      // 先前还排着队的重试就此作废 —— 查询词已经变了,它落地只会照着旧词标一遍。
+      const token = ++hlTokenRef.current
       if (!q || !scrollerEl) return
-      const tryHL = (attempt: number) => {
-        // 目标章可能尚未挂载:未找到或未命中则短暂重试,以便定位到「该章」的首个命中。
-        const focusEl = id ? scrollerEl.querySelector(`[data-chapter-id="${id}"]`) : null
-        const n = highlightInContainer(scrollerEl, q, focusEl)
-        if ((n === 0 || (id && !focusEl)) && attempt < 4) setTimeout(() => tryHL(attempt + 1), 200)
-      }
-      setTimeout(() => tryHL(0), 300)
+      scheduleHighlight({
+        container: scrollerEl,
+        id,
+        query: q,
+        token,
+        currentToken: () => hlTokenRef.current,
+      })
     }
     window.addEventListener('cv:highlight', onHighlight)
-    return () => window.removeEventListener('cv:highlight', onHighlight)
+    return () => {
+      window.removeEventListener('cv:highlight', onHighlight)
+      hlTokenRef.current++ // 容器换掉 / 组件卸载:排队的重试也别再落地
+    }
   }, [scrollerEl])
 
   // 基于真实 DOM 的滚动监听:计算当前章节(scroll-spy),并持久化阅读位置。
@@ -172,7 +213,11 @@ export function AggregatedView() {
     const onScroll = () => {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
-        const id = activeFromDom(el)
+        const computed = activeFromDom(el)
+        const pinned = pinnedRef.current
+        const id = resolveActiveChapter(pinned, computed, chapterIdsRef.current)
+        // 读者翻到了别处 → 解除钉住,以后都听侦测的。
+        if (pinned && computed !== pinned && id === computed) pinnedRef.current = null
         if (id) { setActive(id); localStorage.setItem(posKeyRef.current, id) }
       })
     }
