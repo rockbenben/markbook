@@ -13,7 +13,7 @@ export interface TidyOptions {
   compressBlankLines?: boolean // 连续空行压缩为最多 1 个空行(3+ → 2 换行)
 }
 
-// 乱码:私用区 PUA(U+E000–U+F8FF)与替换符(U+FFFD)。用构造器写以保持源码纯 ASCII(避免不可见字符)。
+// 乱码:私用区 PUA(U+E000–U+F8FF)与替换符(U+FFFD)。以 \u 转义写,避免源码里出现不可见字符。
 const GARBAGE_RE = new RegExp('[\\uE000-\\uF8FF\\uFFFD]', 'g')
 
 /** 去站点水印 / 杂质(模式尽量具体,降低误伤)。 */

@@ -6,7 +6,7 @@ export const DEFAULT_IGNORE = ['**/.*', '**/node_modules/**', '**/.git/**']
 /** 默认保留的「最近书库」条数。 */
 export const RECENT_ROOTS_CAP = 8
 
-/** 维护「最近书库」MRU 列表:把 root 置于队首,去重(保留首次),并截断到 cap。 */
+/** 维护「最近书库」MRU 列表:把 root 移到队首(已有则从原位置移除),并截断到 cap。 */
 export function pushRecentRoot(list: string[] | undefined, root: string, cap: number = RECENT_ROOTS_CAP): string[] {
   const rest = (list ?? []).filter((r) => typeof r === 'string' && r !== root)
   return [root, ...rest].slice(0, cap)

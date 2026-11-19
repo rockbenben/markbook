@@ -80,7 +80,7 @@ export function isChineseNumeralChar(c: string): boolean {
  * 算法:逐字扫描,维护当前「小节值 section」与「已结算的大节累计 total」。
  *  - 数字字符:暂存为 current 待与后续单位结合。
  *  - 小单位(十/百/千):section += (current||1) * unit;current 归零。
- *  - 大单位(万):total = (total + section + current) * unit;section/current 归零。
+ *  - 大单位(万):total += (section + current) * unit(单个「万」按 1 万);section/current 归零。
  *  - 零:仅作分隔,清空 current。
  *  - 特殊倍数(廿卅卌):等同于一个完整数值,加入 section。
  */

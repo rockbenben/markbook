@@ -125,8 +125,8 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     }
   })
 
-  // 章节管理:新建 / 重命名 / 删除。统一在写入前 mark self-write 路径,
-  // 写入后 rebuild + 广播全量 reset。
+  // 章节管理:新建 / 重命名 / 删除。写入后 mark self-write 路径(rebuild 完成后再 mark 一次,
+  // 覆盖迟到的 change/unlink 事件),随后广播全量 reset。
   app.post<{ Body: { title?: string; afterId?: string } }>('/api/chapters', async (req, reply) => {
     const title = (req.body?.title ?? '').trim()
     if (!title) return reply.code(400).send({ error: 'empty_title', message: '标题不能为空' })
@@ -220,7 +220,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       return { replaced, total }
     }
 
-    // 目录模式:逐文件读最新内容+mtime,替换后以新鲜 mtime 写回;单文件失败不影响其余。
+    // 目录模式:逐文件读最新内容+mtime,替换后以新鲜 mtime 写回;单个文件失败不影响其余。
     let replaced = 0
     let total = 0
     let failed = 0
@@ -241,7 +241,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         replaced++
         total += count
       } catch {
-        // 单文件失败(读写/冲突):记一笔继续处理其余,不让整个语料半成品地 500。
+        // 单个文件失败(读写/冲突):记一笔继续处理其余,不让整个语料半成品地 500。
         failed++
       }
     }
@@ -276,7 +276,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       return { changed: 1 }
     }
 
-    // 目录模式:逐文件现读现写,只写回有改动者;单文件失败不影响其余。
+    // 目录模式:逐文件现读现写,只写回有改动者;单个文件失败不影响其余。
     let changed = 0
     let failed = 0
     const marked: string[] = []

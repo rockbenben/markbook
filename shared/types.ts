@@ -1,10 +1,10 @@
 export type ChapterExt = 'md' | 'txt'
 
-/** 章节元数据(不含正文)。id 是稳定标识,基于相对路径编码。 */
+/** 章节元数据(不含正文)。id 是稳定标识:目录模式基于相对路径编码,单文件模式基于标题 + 同名序号。 */
 export interface Chapter {
   id: string
-  path: string          // 相对根目录的 POSIX 风格路径
-  volume: string | null // 卷-章模式下的卷名(顶层子目录);根下文件为 null
+  path: string          // 目录模式:相对根目录的 POSIX 路径;单文件模式:`文件名#序号` 合成值
+  volume: string | null // 卷名:目录模式为顶层子目录,单文件模式为更浅一级的标题;无卷为 null
   title: string
   ext: ChapterExt
   mtime: number
@@ -18,7 +18,7 @@ export interface AppConfig {
   ignore: string[]            // glob,picomatch 语法
   sortMode: SortMode
   titleSource: 'heading' | 'filename' // heading=标题优先回退文件名;filename=强制文件名
-  recentRoots?: string[]      // 最近打开过的书库(MRU,队首为当前);服务端维护,供快速切换
+  recentRoots?: string[]      // 最近打开过的书库(MRU,队首为当前);由浏览器 localStorage 维护,服务端不落盘
 }
 
 export type WSMessage =

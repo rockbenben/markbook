@@ -30,8 +30,8 @@ export class ChapterStore {
   private singleFileExt: ChapterExt = 'md'
   private fileMtime = 0
   private sectionRanges = new Map<string, SectionRange>()
-  // 单文件突变串行化:同一文件的 save/create/rename/delete 必须一个接一个执行,
-  // 否则并发请求会基于各自的陈旧偏移 splice、互相覆盖。
+  // 突变串行化:同一文件的 save/create/rename/delete 必须一个接一个执行;
+  // 单文件模式下并发请求还会基于各自的陈旧偏移 splice、互相覆盖。
   private chain: Promise<unknown> = Promise.resolve()
   constructor(private cfg: AppConfig) {}
 
@@ -179,7 +179,7 @@ export class ChapterStore {
     const sections = splitFileIntoSections(content, ext, stem)
     const built: Chapter[] = []
     // 稳定 id:基于标题文本 + 同名标题中的出现序号(occurrenceIndex)。正文编辑
-    // 不改标题文本 → id 稳定;新增/删除其它 section 不影响未变 section 的 id。
+    // 不改标题文本 → id 稳定;新增/删除不同标题的 section 不影响未变 section 的 id。
     const occ = new Map<string, number>()
     sections.forEach((sec, i) => {
       const n = occ.get(sec.title) ?? 0
@@ -305,8 +305,8 @@ export class ChapterStore {
   }
 
   // ───────────────────────── 章节管理 ─────────────────────────
-  // 以下方法仅做文件 IO;调用方(路由)负责在写入前 guard.mark 受影响路径,
-  // 写入后 store.rebuild() 并广播 reset。返回受影响的绝对文件路径,便于打 self-write 标记。
+  // 以下方法仅做文件 IO;调用方(路由)负责在写入后 guard.mark 受影响路径、rebuild 完成后再
+  // mark 一次(覆盖迟到事件),随后广播 reset。返回受影响的绝对文件路径,便于打 self-write 标记。
 
   /** 新建章节。返回写入/改动的绝对文件路径。 */
   async createChapter(opts: { title: string; afterId?: string }): Promise<string> {

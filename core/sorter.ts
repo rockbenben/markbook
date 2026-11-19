@@ -25,7 +25,7 @@ function compareDir(a: string, b: string): number {
  */
 export function applyManualOrder(chapters: Chapter[], order: string[]): Chapter[] {
   // 无手动序时原样返回:不按卷重组。这样目录模式(调用方已传卷有序基序)为恒等,
-  // 单文件模式(非连续重复标题)也不会被重排,符合「单文件保持阅读顺序」。
+  // 单文件模式也保持文件内阅读顺序,不会被卷序/自然序重排。
   if (order.length === 0) return chapters
   const rank = new Map<string, number>()
   order.forEach((id, i) => rank.set(id, i))

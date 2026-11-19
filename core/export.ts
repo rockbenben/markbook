@@ -1,5 +1,5 @@
 // 浏览器与 Node 双端可用的导出构建器:TXT / Markdown / HTML。底层 unified/remark/rehype
-// 是同构的,可在浏览器内运行(静态模式客户端导出)。EPUB(依赖 Buffer + epub-gen)留在
+// 是同构的,可在浏览器内运行(静态模式客户端导出)。EPUB(依赖 Buffer + epub-gen-memory)留在
 // 服务端 server/export.ts。
 import { unified } from 'unified'
 import remarkParse from 'remark-parse'

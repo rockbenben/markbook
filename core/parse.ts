@@ -15,7 +15,7 @@ export function baseNameNoExt(filename: string): string {
 
 /**
  * 解析顶部 YAML frontmatter。仅当文件以 `---` 行开头且有闭合 `---` 时生效;
- * 解析失败或结果非对象时安全回退(data={} 且 body 保持原文,绝不抛错)。
+ * 绝不抛错:解析失败时 data={} 且 body 保持原文;结果非对象(数组/标量)时 data={},frontmatter 仍被剥离。
  */
 export function extractFrontmatter(content: string): { data: Record<string, unknown>; body: string } {
   const m = content.match(FRONTMATTER_RE)

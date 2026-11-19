@@ -29,7 +29,7 @@ describe('routes', () => {
   })
   it('长中文路径的章节(id 越过 base64url 100 字符)仍能取到正文', async () => {
     // 章节 id = 相对路径的 base64url,长度约为 UTF-8 字节的 4/3:二十几个汉字就顶到
-    // Fastify maxParamLength 的默认 100,整章被 414 掉,界面表现为永久「加载中」。
+    // Fastify maxParamLength 的默认 100,整章被 414 掉、始终读不出来(客户端按 4xx 放弃重试)。
     const dir = await mkdtemp(path.join(os.tmpdir(), 'cv-longid-'))
     try {
       const sub = path.join(dir, '第十一章·风起云涌的那一年')
@@ -441,7 +441,7 @@ describe('routes', () => {
       await writeFile(path.join(dir, '甲.md'), '# 甲\naaa bbb')
       const app2 = await buildApp({ explicitRoot: dir, configFile: path.join(dir, '.cv.json') })
       try {
-        // a* 可匹配空串;lastIndex===0 break 防死循环 → 请求必须返回(不挂起)。
+        // a* 可匹配空串;零宽命中靠手动步进 lastIndex 防死循环 → 请求必须返回(不挂起)。
         const res = await app2.inject({
           method: 'POST', url: '/api/replace',
           payload: { find: 'a*', replace: 'X', useRegex: true, dryRun: true },

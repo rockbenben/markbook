@@ -33,7 +33,7 @@ const VOLUME_RES: RegExp[] = [
   /^\s*(?:Vol(?:ume)?|Book|Part)\.?\s+\d+\b[^\n]*$/i,
 ]
 
-// 章级(level 2)标记。负向先行断言排除「回合/回访/回忆…、节课、部分…、幕布/幕前后」等(借鉴 novel-processor)。
+// 章级(level 2)标记。负向先行断言排除「回合/回访/回忆…、节课、幕布/幕前后」等(借鉴 novel-processor)。
 const CHAPTER_RES: RegExp[] = [
   // 第X章/节/回/话/折/幕(允许「正文 第X章」前缀)
   new RegExp(`^\\s*[${BRACKET}]?\\s*(?:正文\\s*)?第[${NUM}]+(?:章|[节節](?![课課])|回(?![合访訪忆憶顾顧应應答音])|[话話]|折|幕(?![前后後布]))[^\\n]*$`),
@@ -59,7 +59,7 @@ const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/
 const SENTENCE_PUNCT_RE = /[。！？；…，,]/
 
 // 标题安全护栏:必须是独立的「短行」(去空白后 <= 40 字),且不含句子标点。
-// 末尾可带一个 :/:(允许「概述:」式标题)。Setext 因有下划线天然安全,无需此护栏。
+// 末尾可带一个 :/:(允许「概述:」式标题)。Setext 标题同样要过此护栏,下划线只决定层级。
 const MAX_HEADING_LEN = 40
 function passesHeadingGuard(line: string): boolean {
   const t = line.trim()
@@ -93,7 +93,7 @@ const DECIMAL_DOTTED_RE = new RegExp(`^\\s*(\\d+(?:\\.\\d+)*)(?:[${SEP}]+\\S[^\\
 const CN_ENUM_RE = new RegExp(`^\\s*[${CN_NUM}]+[、][^\\n]*$`)
 // 带括号枚举:（一）/（1）/(一)/(1) + 标题。
 const PAREN_ENUM_RE = new RegExp(`^\\s*[（(]\\s*[${CN_NUM}0-9０-９]+\\s*[）)][^\\n]*$`)
-// 阿拉伯/全角数字 + 右括号:1) / 1) + 标题。
+// 阿拉伯/全角数字 + 右括号:1) / 1） + 标题。
 const PAREN_RIGHT_RE = /^\s*[0-9０-９]+\s*[)）][^\n]*$/
 
 /**
