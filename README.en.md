@@ -1,46 +1,28 @@
-<div align="center">
-
-<img src="client/public/icon.svg" width="88" alt="MarkBook" />
-
 # MarkBook
 
-**Scattered text, gathered into a book.**
+> Turn loose `.md` / `.txt` files into one searchable, editable book — fully local.
 
-Turn a pile of loose `.md` / `.txt` files into one searchable, editable book — fully local.
-
-[![CI](https://github.com/rockbenben/markbook/actions/workflows/ci.yml/badge.svg)](https://github.com/rockbenben/markbook/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) [![365 Open Source Plan #011](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23011-1f6feb)](https://github.com/rockbenben/365opensource)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) [![365 Open Source Plan #011](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23011-1f6feb)](https://github.com/rockbenben/365opensource)
 
 **[▶ Try it in your browser](https://markbook.newzone.top/)** · [⬇ Run it locally](#run-it-locally) · [简体中文](README.md)
 
-</div>
-
-![MarkBook: volume-grouped contents on the left, continuous text on the right](docs/screenshot-en.png)
+![MarkBook: contents on the left, continuous text on the right](docs/screenshot-en.png)
 
 Do you have a pile of loose text on disk — a few hundred `chapter-NNN.md` files, or a multi-megabyte `.txt` you downloaded? MarkBook turns it into one continuous book to read; when you spot something worth fixing, you edit it in place and it writes back to the file. It isn't trying to replace your editor. It does one thing thoroughly: **make that pile of text comfortable to read.**
 
 Novels, technical manuals, notes, research material — anything you'd rather read as a book.
 
-## Thirty seconds to your first page
-
-1. Open **[markbook.newzone.top](https://markbook.newzone.top/)**
-2. Click "Open folder" and pick the directory holding your novel or notes — or pick one large `.txt`
-3. Start reading: contents on the left, `Space` to page, search to jump anywhere
-
-Chrome and Edge can also edit in place, writing straight back to your files. Other browsers are read-only.
-
-> [!TIP]
-> Everything happens in your own browser and on your own machine: no upload, no account, no network. Reading a local folder from the web version uses the browser's own File System Access API — your files never leave the computer.
-
 ## Supported
 
 | Aspect | Support |
 |---|---|
-| UI languages | Simplified Chinese, Traditional Chinese, English (follows the browser; pinnable in Settings) |
+| Runs on | Web version: a current Chrome, Edge, Firefox or Safari. Server version: Windows / macOS / Linux with Node 20.19+ |
 | File formats | `.md` (YAML frontmatter included), `.txt` |
-| What you open | A folder (subfolder = volume, file = chapter), or one large file (split by headings) |
-| Chapter headings | `#` / `##`, `Chapter X`, `第X章`, `1.1`, Setext underlines… ([full rules](docs/FORMATS.md)) |
+| What you open | A folder (top-level subfolder = volume, file = chapter), or one large file (split by headings) |
+| Headings | `#` / `##`, `Chapter X`, `第X章`, `1.1`, Setext underlines… ([full rules](docs/FORMATS.md)) |
 | Editing in place | Chrome / Edge (File System Access); other browsers read-only |
 | Export | TXT / Markdown / HTML / EPUB; PDF via the browser's print dialog |
+| UI languages | Simplified Chinese, Traditional Chinese, English (follows the browser; pinnable in Settings) |
 
 ## What it does
 
@@ -51,6 +33,15 @@ Chrome and Edge can also edit in place, writing straight back to your files. Oth
 - **📤 Take it with you** — export whole or by volume, straight into Kindle or a phone reader
 
 Feature-by-feature detail in the [usage guide](docs/USAGE.md).
+
+## Thirty seconds to your first page
+
+1. Open **[markbook.newzone.top](https://markbook.newzone.top/)**
+2. Click "Open folder" and pick the directory holding your novel or notes — or pick one large `.txt`
+3. Start reading: contents on the left, `Space` to page, search to jump anywhere
+
+> [!TIP]
+> Everything happens in your own browser and on your own machine: no upload, no account, no network. Reading a local folder from the web version uses the browser's own File System Access API — your files never leave the computer.
 
 ## Run it locally
 
@@ -67,32 +58,10 @@ CV_ROOT=/path/to/library npm start    # single process, opens your browser
 | Where files come from | Local filesystem | The folder you pick in your browser |
 | External changes sync live | ✅ | Manual "Refresh" |
 | Installable / offline (PWA) | — | ✅ |
+| EPUB export | ✅ | — |
 | Best for | Living on your own machine | Opening a page and going |
 
 Self-hosting, access tokens and directory sandboxing are covered in the [deployment guide](docs/DEPLOY.md).
-
-## FAQ
-
-<details>
-<summary>I edited a source file in another editor and nothing changed</summary>
-
-The server version pushes updates via a file watcher. If nothing happens, check that the file is under the current root and is `.md` / `.txt`, and that it isn't excluded by the ignore rules (hidden files, `node_modules` and `.git` are excluded by default). Failing that, hit "Refresh" in the toolbar for a full reload.
-
-</details>
-
-<details>
-<summary>Why does the light/dark toggle sometimes do nothing?</summary>
-
-The light/dark switch only applies on the "Default" reading background. Pick Sepia, Parchment or Night and the mode is fixed by that background, greying the toggle out. Set the background back to Default to switch freely again.
-
-</details>
-
-<details>
-<summary>How do I export EPUB or PDF?</summary>
-
-EPUB is generated by the server version, ready to use as downloaded. There is no separate PDF export: choosing PDF opens a typeset HTML page and calls the browser's print dialog, where you pick "Save as PDF".
-
-</details>
 
 ## Limitations
 
@@ -111,14 +80,7 @@ EPUB is generated by the server version, ready to use as downloaded. There is no
 
 ## Contributing
 
-Issues and pull requests welcome. Node 20.19+, `npm install` → `npm run dev` to get running, `npm test` and both type checks before you push, [Conventional Commits](https://www.conventionalcommits.org/) for messages.
-
-<details>
-<summary>Dev troubleshooting: stuck on "Loading" or a blank screen</summary>
-
-In dev mode the frontend (Vite, 5173) proxies `/api` and `/ws` to the backend at `http://127.0.0.1:5179` — a hardcoded IP, to sidestep `localhost` resolving to IPv6 on some systems. Check the backend is running and listening on `127.0.0.1:5179`, and that you opened the Vite address. When running the build, go straight to `http://127.0.0.1:5179`; it binds to loopback only, and `CV_PORT` changes the port.
-
-</details>
+Issues and pull requests welcome. Node 20.19+, `npm install` → `npm run dev` to get running, `npm test` and both type checks before you push; dev conventions and troubleshooting live in [AGENTS.md](AGENTS.md).
 
 ## About the 365 Open Source Plan
 

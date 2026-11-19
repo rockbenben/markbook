@@ -4,9 +4,13 @@
 <meta charset="utf-8" />
 <title>MarkBook social card source</title>
 <!--
-  社交分享卡片源文件(1200×630)。改动后重新生成 PNG:
-    chrome --headless=new --screenshot=client/public/social-card.png \
-      --window-size=1200,630 --hide-scrollbars docs/social-card.html
+  社交分享卡片源文件(1200×630)。改动后重新生成 PNG,在仓库根目录执行:
+    # Windows PowerShell;Chrome 不在 PATH 时换成完整路径
+    $src = (Resolve-Path docs/social-card.html).Path
+    chrome --headless=new --hide-scrollbars --window-size=1200,630 `
+      --screenshot=client/public/social-card.png ([uri]$src).AbsoluteUri
+  输入必须给绝对 file:// URI:直接写相对路径会被 Chrome 当成 URL,报
+  ERR_NAME_NOT_RESOLVED 且不产出文件。当前 PNG 与本源文件逐字节一致。
   设计:线装书 —— 右侧「散页被一根线缝进书里」讲产品故事,左侧题旨大字。
 -->
 <style>
