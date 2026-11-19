@@ -40,14 +40,13 @@ interface Props {
 /**
  * 服务端模式的目录浏览器:懒加载的目录树 + 上级 / 盘符快捷跳转。
  *
- * 从 SettingsPanel 里拆出来 —— 它自带 6 份状态与三个树节点辅助函数,
+ * 从 SettingsPanel 里拆出来 —— 它自带一整套本地状态与树节点辅助函数,
  * 与「设置」这件事无关,混在一起会让那个组件一半篇幅都在实现文件浏览。
  */
 export function DirectoryBrowser({ initialPath, onSelect }: Props) {
   const t = useStore((s) => s.t)
   const lang = useStore((s) => s.lang)
-  // 默认收起:整棵树展开会把设置弹窗顶到比视口还高,主操作键「应用」落在屏外 ——
-  // 而第一次配置书库的人最需要看到这个键。
+  // 默认收起:目录树展开会占去弹窗一大块,而目录浏览是低频操作,不值得默认摊开;
   // 顺带:没展开就不请求 /api/browse,不再每次打开设置就列一遍目录。
   const [open, setOpen] = useState(false)
   const [treeData, setTreeData] = useState<TreeDataNode[]>([])

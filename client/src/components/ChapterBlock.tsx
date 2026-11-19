@@ -33,7 +33,7 @@ function ChapterImg({ src, alt, chapterPath }: { src?: string; alt?: string; cha
 }
 
 const REMARK_PLUGINS = [remarkGfm]
-// rehypeHighlight 容错:遇未知语言 / 解析异常不抛错,仅跳过该块。
+// rehypeHighlight 容错:遇未知语言不抛错,仅跳过该块。
 const REHYPE_PLUGINS: PluggableList = [rehypeSlug, rehypeAutolink, [rehypeHighlight, { ignoreMissing: true }]]
 
 // 按章节路径缓存自定义 components,保持引用稳定(避免 ReactMarkdown 每次全量重渲)。
@@ -41,7 +41,7 @@ const componentsCache = new Map<string, Components>()
 
 /**
  * 正文标题整体降一级:一章的标题是 H2,它的小节就得是 H3。
- * 不降级的话,「章里的一节」在文档大纲里比书名还高一级,屏幕阅读器读出的顺序是反的。
+ * 不降级的话,「章里的一节」在文档大纲里比章标题还高一级,屏幕阅读器读出的顺序是反的。
  * id 由 rehype-slug 挂在节点上、经 props 原样传进来,所以锚点与章内大纲仍然命中。
  */
 const HEADING_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
@@ -142,7 +142,7 @@ function ChapterBlockImpl({ chapter, view, content }: Props) {
   return (
     <section className="chapter" data-chapter-id={chapter.id}>
       <header>
-        {/* 书名 = H2:正文标题已整体降一级(见 headingShift),章标题必须站在它们之上。 */}
+        {/* 章标题 = H2:正文标题已整体降一级(见 headingShift),章标题必须站在它们之上。 */}
         <Typography.Title level={2} className="chapter-title">
           {chapter.title}
         </Typography.Title>

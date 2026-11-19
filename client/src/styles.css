@@ -85,24 +85,24 @@ body { margin: 0; }
   margin: 16px 0 4px; color: var(--muted); font-size: 13px; text-indent: 0;
 }
 
-/* 顶栏「更多」溢出菜单:把里面的各动作按钮排成左对齐、无边框的菜单项。 */
+/* 顶栏「更多」菜单:把里面的各动作按钮排成左对齐、无边框的菜单项。 */
 .cv-more { display: flex; flex-direction: column; min-width: 172px; gap: 2px; }
 .cv-more .ant-btn {
   width: 100%; justify-content: flex-start; border: none; box-shadow: none;
   padding-inline: 8px; font-weight: normal;
 }
 .cv-more .ant-btn:not(:disabled):hover { background: var(--active); }
-/* 菜单内的分节线:把「从顶栏收进来的控件」与「常驻的编辑/导出动作」分开。 */
+/* 菜单内的分节线:把阅读 / 视图控件与书级的编辑、导出动作分开。 */
 .cv-more-rule { height: 1px; margin: 4px 0; background: var(--border); }
 /* 只对「点了会打开弹窗/跳走」的那组绑收起动作;包裹层不参与布局。 */
 .cv-more-group { display: contents; }
-/* 排版/原文在窄档收进菜单,拉满宽度与其它条目对齐。 */
+/* 排版/原文切换在菜单里,拉满宽度与其它条目对齐。 */
 .cv-more-seg .ant-segmented { width: 100%; }
 .cv-more-seg .ant-segmented-item { flex: 1; }
 
 /* ── 设置弹窗:按「提交语义」分节 ──
-   上节即时生效、下节要点「应用」,分界用横向订线承载(与章末 .chapter::after 同纹样,
-   只是压扁到分节尺度),让「应用」的管辖范围一眼可见。 */
+   即时生效的节(界面;浏览器模式还有「书库来源」)在前,点「应用」才提交的排序 / 标题来源在后。
+   分界用横向订线承载(与章末 .chapter::after 同纹样,只是压扁到分节尺度),让「应用」的管辖范围一眼可见。 */
 .mb-set-sec { display: block; }
 .mb-set-title {
   margin: 0;
@@ -142,28 +142,6 @@ body { margin: 0; }
 /* 章节读不到时的那一行:话和「重试」并排在同一基线上,别把按钮甩到下一行。 */
 .mb-load-failed { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--muted); }
 
-/* 顶栏测量容器:ResizeObserver 观察它的宽度来决定收纳档位。 */
-.mb-toolbar { width: 100%; min-width: 0; }
-
-/* 顶栏分组线 = 订线:线—结—线,与章末分隔 .chapter::after、目录书脊 .mb-spine 同一纹样。
-   分组本身是信息,所以用签名纹样承载,而不是通用竖线。 */
-.mb-stitch-v {
-  flex: 0 0 auto;
-  /* display 必须有:顶栏右侧那两条住在 antd Space 的 .ant-space-item(block)里,
-     不是 flex item,所以 flex 不生效、inline 又让 width/height 被忽略 —— 量出来 0×0,
-     分组线只剩品牌后那一条。 */
-  display: block;
-  width: 4px;
-  height: 22px;
-  background:
-    /* 结用 --muted 而非品牌磁青:分隔线的本分是安静。在 22px 的发丝线上,
-       饱和色的结会读成一个悬浮圆点(像未读提示),而不是线上的结——
-       章末订线能用磁青,是因为它有 128px 的线撑着,结只占 2%。 */
-    radial-gradient(circle at 50% 50%, var(--muted) 0 1.1px, transparent 1.6px) center center / 4px 4px no-repeat,
-    linear-gradient(var(--border), var(--border)) center top / 1px 9px no-repeat,
-    linear-gradient(var(--border), var(--border)) center bottom / 1px 9px no-repeat;
-}
-
 /* 章内大纲:右上角浮动面板,仅当前 md 章有 ≥2 个子标题时显示;窄屏隐藏。 */
 .chapter-outline {
   position: fixed; top: 84px; right: 16px; z-index: 5;
@@ -186,10 +164,9 @@ body { margin: 0; }
 }
 .chapter-outline-list a:hover { color: var(--accent); }
 @media (max-width: 1100px) { .chapter-outline { display: none; } }
-/* 面板展开时让出轨道:它钉在视口右缘,而正文列按上限居中,中间那一段两者必然重叠。
-   只在「会重叠」的区间让位:更宽本来不碰,更窄面板自身已隐藏。
-   宽度与断点以上面 .chapter-outline / .main 的定义为准,这里不复述数字。 */
-@media (min-width: 1100.02px) and (max-width: 1599.98px) {
+/* 面板展开时让出轨道:它钉在视口右缘,而正文列按上限居中,两者在面板显示的视口宽度内必然重叠。
+   断点与上面 .chapter-outline 的隐藏断点互补,宽度也以它的定义为准,这里不复述数字。 */
+@media (min-width: 1100.02px) {
   html[data-outline-open='1'] .main { padding-inline-end: 252px; }
 }
 
@@ -252,7 +229,7 @@ pre.raw { white-space: pre-wrap; font-family: ui-monospace, monospace; backgroun
 .chapter-editor-host,
 .chapter-editor-preview {
   /* 撑满抽屉剩余高度:高度由 flex 传下来,不用 calc(100vh - 估算值) ——
-     页头会换档折行,任何写死的减法总有一档把最后一行切到屏外。 */
+     页头 / 底栏高度随断点与安全区变化,任何写死的减法总有一档把最后一行切到屏外。 */
   height: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -273,128 +250,305 @@ pre.raw { white-space: pre-wrap; font-family: ui-monospace, monospace; backgroun
 .chapter-editor-host .cm-activeLine { background: var(--active); }
 .chapter-editor-host .cm-cursor { border-left-color: var(--accent); }
 
-/* ── 品牌元素 ── */
+/* 阅读区、目录和工具栏共用同一组主题色。 */
+:root {
+  --mb-canvas: #eaf0f4;
+  --mb-sheet: #fcfdfd;
+  --mb-chrome: #f2f6f8;
+  --mb-rule: #d9e2e9;
+  --mb-ink: #213547;
+  --mb-quiet: #506476;
+}
+[data-theme='dark'] {
+  --mb-canvas: #151d26;
+  --mb-sheet: #1d2630;
+  --mb-chrome: #19212b;
+  --mb-rule: #354353;
+  --mb-ink: #e0e8f0;
+  --mb-quiet: #aabaca;
+}
+[data-paper='sepia'] {
+  --mb-canvas: #ebe1c9; --mb-sheet: #f6efdd; --mb-chrome: #f3ead6;
+  --mb-rule: #d9cdb4; --mb-ink: #3a3326; --mb-quiet: #655944;
+}
+[data-paper='paper'] {
+  --mb-canvas: #e3dac6; --mb-sheet: #efe9dc; --mb-chrome: #ece5d6;
+  --mb-rule: #d9cdb4; --mb-ink: #33312b; --mb-quiet: #625a4d;
+}
+[data-paper='night'] {
+  --mb-canvas: #141417; --mb-sheet: #1c1c20; --mb-chrome: #17171a;
+  --mb-rule: #353539; --mb-ink: #dedee2; --mb-quiet: #adadb6;
+}
 
-/* 顶栏品牌锁定:书标 + 宋体「文集」+ 小号拉丁名。 */
-.mb-brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ant-layout.mb-shell { height: 100vh; height: 100dvh; background: var(--mb-sheet); }
+.ant-layout-header.mb-header {
+  padding: 0;
+  height: auto;
+  line-height: normal;
+  background: var(--mb-sheet);
+  border-bottom: 1px solid var(--mb-rule);
+}
+.ant-layout.mb-workspace,
+.ant-layout.mb-reader { min-height: 0; background: var(--mb-sheet); }
+.mb-reader-content { position: relative; min-height: 0; }
+
+.mb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 8px clamp(12px, 2vw, 28px);
+  color: var(--mb-ink);
+}
+.mb-toolbar .ant-btn, .mb-reading-bar .ant-btn { min-height: 36px; }
+.mb-toolbar-settings { margin-inline-start: auto; }
+.mb-brand { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 8px; white-space: nowrap; }
 .mb-brand-cn {
-  font-family: var(--mb-display);
-  font-weight: 600;
-  font-size: 16px;
-  letter-spacing: 0.12em;
-  line-height: 1;
-  white-space: nowrap;
+  font: 600 19px / 1 var(--mb-display);
+  letter-spacing: 0.07em;
 }
-.mb-brand-en {
+.mb-brand-en { color: var(--mb-quiet); font-size: 12px; }
+.mb-brand-latin .mb-brand-en { color: inherit; font-size: 16px; font-weight: 650; }
+.mb-toolbar-reading .mb-brand { width: clamp(128px, 16vw, 220px); }
+.mb-toolbar-source { flex: 0 0 auto; }
+.mb-toolbar-tools { display: flex; align-items: center; gap: 2px; }
+.mb-toolbar-recents { display: flex; }
+.mb-toolbar-search { flex: 1 1 180px; min-width: 0; max-width: 460px; margin-inline-end: auto; }
+.mb-toolbar-search .ant-select { width: 100%; }
+.mb-toolbar-search .ant-input-affix-wrapper { min-height: 38px; background: var(--mb-chrome); }
+.mb-toolbar-search input::placeholder, .mb-toc-filter input::placeholder {
+  color: var(--mb-quiet);
+  opacity: 1;
+}
+.mb-toolbar-search kbd {
+  padding: 2px 5px;
+  border: 1px solid var(--mb-rule);
+  border-radius: 4px;
+  color: var(--mb-quiet);
+  font-family: inherit;
   font-size: 11px;
-  letter-spacing: 0.14em;
-  color: var(--muted);
-  line-height: 1;
+  line-height: 1.3;
   white-space: nowrap;
 }
-/* 英文界面:「文集」文字字标隐去(标志图形里仍刻着这二字),拉丁名接管主标位置。 */
-.mb-brand-latin .mb-brand-en {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: inherit;
+/* 「打开书库」:宽屏在顶栏,≤700px 顶栏放不下才从「更多」菜单补回。 */
+.cv-more .mb-more-source { display: none; }
+.mb-theme-hint { max-width: 215px; padding: 0 10px 4px; color: var(--mb-quiet); }
+.mb-bookmarks-list { width: min(280px, calc(100vw - 56px)); max-height: 360px; overflow: auto; }
+.mb-bookmark-link, .mb-recent-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--mb-ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
 }
-/* 最窄档只留标志图形。这里不另写视口断点:顶栏其余控件都按**容器宽度**收纳,
-   目录展开时容器比视口窄一个侧栏,两套断点会打架(品牌文字不肯让位 → 横向溢出)。
-   统一由档位驱动,只留一个真相源。 */
-.mb-brand-compact .mb-brand-cn,
-.mb-brand-compact .mb-brand-en { display: none; }
-
-/* 目录侧栏右缘:订线(书脊缝线),替代实线边框。 */
-.mb-spine {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    var(--border) 0 12px,
-    transparent 12px 20px
-  );
-  background-size: 1px 100%;
-  background-position: right top;
-  background-repeat: no-repeat;
+.mb-bookmark-link:hover, .mb-recent-link:hover:not(:disabled) { background: var(--mb-chrome); }
+.mb-bookmark-link span, .mb-bookmark-link small, .mb-recent-link span:last-child {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+.mb-bookmark-link small { color: var(--mb-quiet); }
 
-/* 目录过滤无匹配:不要留一块空白,让人以为目录坏了/书空了。 */
-.mb-toc-empty { padding: 24px 12px; text-align: center; color: var(--muted); font-size: 13px; }
-
-/* 目录行的章节操作触发器:常驻可见(触屏没有 hover,藏起来等于没收重命名/删除),
-   但用 --muted 而非「主色 + 0.55 透明度」——后者量出来约 2.8:1,低于非文本 3:1 门槛。 */
+.ant-layout-sider.mb-sidebar {
+  overflow: hidden;
+  background: var(--mb-chrome);
+  box-shadow: inset -1px 0 var(--mb-rule);
+}
+.mb-sidebar.ant-layout-sider-collapsed { box-shadow: none; }
+.mb-sidebar .ant-layout-sider-children { overflow-y: auto; scrollbar-gutter: stable; }
+.mb-toc { min-width: 0; padding-bottom: 16px; }
+.mb-sidebar .mb-toc { min-width: 252px; }
+.mb-toc-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 20px 14px 12px;
+  background: var(--mb-chrome);
+  box-shadow: 0 1px var(--mb-rule);
+}
+.ant-drawer .mb-toc-header { padding-top: 12px; }
+.mb-toc-heading, .mb-toc-filter { display: flex; align-items: center; gap: 8px; }
+.mb-toc-heading { justify-content: space-between; margin-bottom: 10px; }
+.mb-toc-heading h2 { margin: 0; color: var(--mb-ink); font-size: 16px; }
+.mb-toc-heading span { color: var(--mb-quiet); font-size: 12px; }
+.mb-toc :is(.ant-menu, .ant-menu-sub.ant-menu-inline, .ant-tree) { background: transparent; }
+.mb-toc .ant-menu-item-selected { font-weight: 650; background: var(--active); }
+.mb-toc .ant-menu-item, .mb-toc .ant-menu-submenu-title { scroll-margin-top: 108px; }
+.mb-toc-empty { padding: 24px 12px; text-align: center; color: var(--mb-quiet); font-size: 13px; }
 .cv-toc-actions { color: var(--muted); }
 .cv-toc-actions:hover, .cv-toc-actions:focus-visible { color: var(--fg); }
 
-/* 空状态首屏:品牌主视觉(封面锁定 + 题旨),下接来源选择。 */
-.mb-hero {
+.mb-pages { container-type: size; }
+.mb-chapter-page { padding-inline: clamp(20px, 4.5vw, 64px); }
+/* 末章可与其他章节一样跳到视口顶部，即使正文很短。 */
+.mb-chapter-page-last { min-height: 100cqh; }
+.mb-chapter-page .chapter { padding-block: clamp(28px, 5vh, 56px) 24px; overflow-wrap: anywhere; }
+.mb-chapter-page .chapter-title { margin-bottom: 0.75em; }
+.ant-layout-footer.mb-reader-footer {
+  padding: 0;
+  background: var(--mb-sheet);
+  border-top: 1px solid var(--mb-rule);
+}
+.mb-reading-progress {
+  display: block;
+  appearance: none;
   width: 100%;
-  max-width: 480px;
-  padding: 32px 24px;
+  height: 2px;
+  border: 0;
+  background: var(--mb-rule);
+  color: var(--accent);
+}
+.mb-reading-progress::-webkit-progress-bar { background: var(--mb-rule); }
+.mb-reading-progress::-webkit-progress-value { background: var(--accent); }
+.mb-reading-progress::-moz-progress-bar { background: var(--accent); }
+.mb-reading-bar {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px clamp(10px, 2vw, 24px) max(4px, env(safe-area-inset-bottom));
 }
-.mb-hero-name {
-  margin-top: 18px;
-  font-family: var(--mb-display);
-  font-size: 40px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em; /* 抵消末字后的字距,保持视觉居中 */
+.mb-reading-nav, .mb-reading-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.mb-reading-actions { margin-inline-start: auto; }
+.mb-reading-position.ant-btn {
+  min-width: 0;
+  justify-content: flex-start;
+  color: var(--mb-ink);
 }
-/* 英文首屏的主字标是拉丁文:CJK 那套 0.3em 宽字距会把 MarkBook 拉散,收紧。 */
-.mb-hero-name-latin {
-  letter-spacing: 0.04em;
-  text-indent: 0.04em;
+.mb-reading-position-count { flex: none; color: var(--mb-quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mb-reading-position-title { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.mb-reading-details { max-width: min(320px, calc(100vw - 48px)); }
+.mb-bookmarked { color: var(--mb-seal); }
+
+.mb-start { overflow: auto; display: grid; padding: clamp(22px, 6vw, 88px); place-items: center; background: var(--mb-canvas); }
+.mb-hero {
+  display: grid;
+  width: min(100%, 1120px);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  border: 1px solid var(--mb-rule);
+  border-radius: 18px;
+  background: var(--mb-sheet);
+  overflow: hidden;
 }
-.mb-hero-latin {
-  margin-top: 10px;
-  font-size: 11px;
-  letter-spacing: 0.42em;
-  text-indent: 0.42em;
-  color: var(--muted);
-}
-.mb-hero-tagline {
-  margin: 18px 0 0;
-  font-family: var(--mb-display);
-  font-size: 19px;
-  letter-spacing: 0.06em;
-}
-.mb-hero-sub {
-  margin: 8px 0 0;
-  max-width: 24em;
-  font-size: 13px;
-  line-height: 1.8;
-  color: var(--muted);
+.mb-hero-content { align-self: center; padding: clamp(36px, 5.5vw, 80px); color: var(--mb-ink); }
+.mb-hero-title {
+  max-width: 14ch;
+  margin: 0 0 16px;
+  font: 600 clamp(36px, 4.4vw, 68px) / 1.14 var(--mb-display);
   text-wrap: balance;
 }
-/* 订线分隔(与章末同纹样):品牌区与操作区之间。 */
-.mb-hero-stitch {
-  width: 128px;
-  height: 7px;
-  margin: 22px auto;
-  background:
-    radial-gradient(circle at 50% 50%, var(--accent) 0 2.2px, transparent 3px),
-    linear-gradient(var(--border), var(--border)) left center / 46px 1px,
-    linear-gradient(var(--border), var(--border)) right center / 46px 1px;
-  background-repeat: no-repeat;
-}
-.mb-hero .mb-source { text-align: left; }
-
-/* 隐私说明:安静的纸面便签,替代大块 Alert。 */
-.mb-trust {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--panel);
-  font-size: 12px;
+:lang(zh) .mb-hero-title { max-width: 9em; }
+.mb-hero-sub {
+  max-width: 36ch;
+  margin: 0 0 28px;
+  color: var(--mb-quiet);
+  font-size: clamp(14px, 1.3vw, 17px);
   line-height: 1.8;
-  color: var(--muted);
-  text-align: left;
 }
-.mb-trust .anticon { color: var(--accent); margin-top: 4px; }
-.mb-trust b { color: var(--fg); font-weight: 600; }
+.mb-hero-art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-height: 380px;
+  padding: 54px 42px;
+  overflow: hidden;
+  background: #162e47;
+  background-image: repeating-linear-gradient(90deg, transparent 0 43px, #f8f5e815 43px 44px);
+  border-inline-start: 1px solid var(--mb-rule);
+}
+.mb-hero-illustration {
+  position: relative;
+  isolation: isolate;
+  width: min(85%, 258px);
+}
+.mb-hero-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 0.76;
+  padding: 12%;
+  border: 1px solid #8ba4b7;
+  border-radius: 5px 10px 7px 4px;
+  background: #274a6e;
+  box-shadow: 10px 22px 25px #09131d80, 3px 1px 0 #1a344e inset;
+  transform: rotate(-9deg);
+}
+.mb-hero-illustration::before, .mb-hero-cover::after {
+  position: absolute;
+  content: '';
+  inset: 4% -13% 2% 13%;
+  z-index: -1;
+  border-radius: 3px 7px 6px 3px;
+  transform: rotate(10deg);
+  background: #dbe4e6;
+  border: 1px solid #a0b5c8;
+  box-shadow: 4px 4px 0 #a0b5c8;
+}
+.mb-hero-cover::after {
+  inset: 4%;
+  z-index: 0;
+  transform: none;
+  border: 1px solid #cddae448;
+  background: none;
+  box-shadow: none;
+}
+.mb-hero-cover svg { position: relative; z-index: 1; width: 100%; height: auto; }
+.mb-source { display: grid; justify-items: start; gap: 12px; width: 100%; }
+.mb-source-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mb-source-status { display: flex; align-items: center; gap: 8px; color: var(--mb-quiet); font-size: 13px; }
+.mb-set-sec > .mb-source { margin-top: 8px; }
+.mb-source .mb-source-sample { padding-inline: 0; }
+.mb-source-recent { width: 100%; border-top: 1px solid var(--mb-rule); padding-top: 12px; }
+.mb-source-recent h2 { margin: 0 0 6px; color: var(--mb-quiet); font-size: 13px; font-weight: 600; }
+.mb-source-recent ul { list-style: none; padding: 0; margin: 0; max-height: 175px; overflow: auto; }
+.mb-source-recent li { display: flex; align-items: center; gap: 8px; }
+.mb-recent-link { flex-direction: row; align-items: center; gap: 8px; }
+.mb-recent-link span:last-child { min-width: 0; }
+.mb-trust { display: flex; align-items: center; gap: 7px; color: var(--mb-quiet); font-size: 12px; }
+.mb-trust .anticon { color: var(--accent); }
+
+.mb-shell :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 1090px) {
+  .mb-toolbar-label, .mb-toolbar-search kbd { display: none; }
+  .mb-toolbar-search .ant-input-affix-wrapper:has(input:placeholder-shown) .ant-input-suffix { display: none; }
+  .mb-toolbar-reading .mb-brand { width: auto; }
+}
+@media (max-width: 700px) {
+  .mb-toolbar { min-height: 56px; gap: 4px; padding-inline: 8px; }
+  .mb-toolbar-reading .mb-brand, .mb-toolbar-source { display: none; }
+  .cv-more .mb-more-source { display: inline-flex; }
+  .mb-toolbar-tools { gap: 0; }
+  .mb-toolbar-reading > .ant-btn, .mb-toolbar-tools .ant-btn, .mb-reading-bar .ant-btn-icon-only {
+    width: 38px;
+    padding-inline: 0;
+  }
+  .mb-reading-bar { gap: 3px; }
+  .mb-reading-nav, .mb-reading-actions { gap: 0; }
+  .mb-reading-actions .ant-btn { width: 38px; padding-inline: 0; }
+  .mb-start { padding: 16px; }
+  .mb-hero { grid-template-columns: minmax(0, 1fr); border-radius: 14px; }
+  .mb-hero-content { padding: clamp(22px, 5vw, 36px); }
+  .mb-hero-sub { margin-bottom: 20px; }
+  .mb-hero-art { min-height: 0; padding: 28px; border-inline-start: 0; border-top: 1px solid var(--mb-rule); }
+  .mb-hero-illustration { width: 102px; }
+  .mb-hero-cover { padding: 14px; }
+}
+@media (max-width: 380px) {
+  .mb-reading-position.ant-btn { padding-inline: 4px; gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ant-layout-sider.mb-sidebar { transition: none; }
+}

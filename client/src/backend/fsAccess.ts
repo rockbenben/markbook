@@ -4,7 +4,7 @@
 // 与真实浏览器,无法在无头环境驱动,故只做薄封装。
 import type { FileEntry } from './browserStore'
 
-const isTarget = (name: string): boolean => /\.(md|txt)$/i.test(name)
+export const isTextFile = (name: string): boolean => /\.(md|txt)$/i.test(name)
 const isHidden = (name: string): boolean => name.startsWith('.')
 
 /** FileSystemDirectoryHandle 的最小结构(便于 mock 与跨 TS lib 版本)。 */
@@ -31,12 +31,12 @@ export async function readDirectory(dir: DirHandleLike, prefix = ''): Promise<Fi
     const rel = prefix ? `${prefix}/${name}` : name
     if (handle.kind === 'directory') {
       out.push(...(await readDirectory(handle, rel)))
-    } else if (handle.kind === 'file' && isTarget(name)) {
+    } else if (handle.kind === 'file' && isTextFile(name)) {
       const file = await handle.getFile()
       out.push({ path: rel, content: await file.text(), mtime: file.lastModified })
     }
   }
-  // 稳定顺序:按相对路径排序,使每次读取顺序一致(最终展示顺序由 BrowserStore 的自然排序决定)。
+  // 稳定顺序:按相对路径排序,使每次读取顺序一致(最终展示顺序由 BrowserStore 按 sortMode 决定)。
   out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   return out
 }
@@ -78,7 +78,7 @@ export async function filesToEntries(files: UploadFile[]): Promise<FileEntry[]> 
     const segs = rel.split('/')
     if (segs.some((s) => s.startsWith('.'))) continue // 跳过隐藏目录/文件
     const name = segs[segs.length - 1]
-    if (!isTarget(name)) continue
+    if (!isTextFile(name)) continue
     out.push({ path: rel, content: await f.text(), mtime: f.lastModified })
   }
   out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))

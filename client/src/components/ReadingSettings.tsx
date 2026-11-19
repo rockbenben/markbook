@@ -98,7 +98,7 @@ function ReadingControls() {
   )
 }
 
-export function ReadingSettings({ compact }: { compact?: boolean }) {
+export function ReadingSettings() {
   const t = useStore((s) => s.t)
   // 受控只为一件事:把「开着」这个状态说给读屏听(aria-expanded)。
   const [open, setOpen] = useState(false)
@@ -111,9 +111,8 @@ export function ReadingSettings({ compact }: { compact?: boolean }) {
       title={t.readingSettings}
       content={<ReadingControls />}
     >
-      {/* compact:窄档只留图标,省下的宽度让给搜索框 */}
-      <Button type="text" icon={<FontSizeOutlined />} aria-label={t.readingSettings} aria-expanded={open}>
-        {compact ? null : 'Aa'}
+      <Button type="text" icon={<FontSizeOutlined />} aria-label={t.readingSettings} title={t.readingSettings} aria-expanded={open}>
+        <span className="mb-toolbar-label">{t.readingSettings}</span>
       </Button>
     </Popover>
   )

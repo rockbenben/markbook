@@ -3,7 +3,7 @@ import { App as AntdApp, ConfigProvider, Drawer, FloatButton, Layout, Spin, them
 import zhCN from 'antd/locale/zh_CN'
 import zhTW from 'antd/locale/zh_TW'
 import enUS from 'antd/locale/en_US'
-import { EditOutlined, FullscreenExitOutlined, StarFilled, StarOutlined } from '@ant-design/icons'
+import { FullscreenExitOutlined } from '@ant-design/icons'
 import { useStore } from './store'
 import { api } from './api'
 import { useChapterNav } from './useChapterNav'
@@ -54,9 +54,6 @@ export default function App() {
   const chapters = useStore((s) => s.chapters)
   const activeId = useStore((s) => s.activeChapterId)
   const editingId = useStore((s) => s.editingId)
-  const startEditing = useStore((s) => s.startEditing)
-  const bookmarks = useStore((s) => s.bookmarks)
-  const toggleBookmark = useStore((s) => s.toggleBookmark)
   const setChapters = useStore((s) => s.setChapters)
   const setWsStatus = useStore((s) => s.setWsStatus)
   const apply = useStore((s) => s.apply)
@@ -67,18 +64,21 @@ export default function App() {
   const immersive = useStore((s) => s.immersive)
   const toggleImmersive = useStore((s) => s.toggleImmersive)
   const editingChapter = chapters.find((c) => c.id === editingId)
+  const hasBook = chapters.length > 0
   const { goPrev, goNext, goFirst, goLast } = useChapterNav()
 
   // TOC 侧栏折叠态:lifted 到此,既由响应式断点自动驱动(窄屏折叠),也可由工具栏
   // 的「目录」按钮手动切换。进入沉浸态时记住先前状态,退出时恢复。
-  // 初值取自媒体查询——antd 的 onBreakpoint 只在断点「跨越」时触发,窄屏首次加载不会
+  // 初值取自媒体查询——媒体查询的 change 只在断点「跨越」时触发,窄屏首次加载不会
   // 回调,故首屏折叠态须由此初始化,并辅以 matchMedia 监听处理后续 resize。
   const NARROW_QUERY = '(max-width: 991.98px)'
   const isNarrowViewport = () => typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches
   const [tocCollapsed, setTocCollapsed] = useState(isNarrowViewport)
-  // 窄屏不能把 300px 目录塞进 flex 布局(正文只剩几十像素,一字一行),
+  // 窄屏不能把 272px 目录塞进 flex 布局(正文只剩几十像素,一字一行),
   // 此时目录改成覆盖式抽屉;用独立状态驱动,不能复用「折叠」判断。
   const [narrow, setNarrow] = useState(isNarrowViewport)
+  const [restoring, setRestoring] = useState(api.mode === 'browser' && !!api.restore)
+  const restoreTask = useRef<Promise<boolean> | null>(null)
   const tocBeforeImmersive = useRef(false)
   // 跟随窄/宽断点跨越自动折叠/展开(沉浸态下不干预,退出时由下方 effect 恢复)。
   useEffect(() => {
@@ -98,8 +98,8 @@ export default function App() {
     if (immersive) {
       tocBeforeImmersive.current = tocCollapsed
     } else {
-      // 快照可能是宽屏时拍的:沉浸期间视口变窄(转屏 / 分屏 / 拖窗)时照抄快照,会把 300px 目录
-      // 压回窄屏、正文只剩 122px,而且不会自愈 —— 媒体查询只在「跨越」断点时回调。窄屏一律收起。
+      // 快照可能是宽屏时拍的:沉浸期间视口变窄(转屏 / 分屏 / 拖窗)时照抄快照,会把 272px 目录
+      // 压回窄屏、正文只剩一条窄缝,而且不会自愈 —— 媒体查询只在「跨越」断点时回调。窄屏一律收起。
       const narrow = typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches
       setTocCollapsed(tocBeforeImmersive.current || narrow)
     }
@@ -107,13 +107,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [immersive])
 
-  // 全局快捷键:j/k 上下章,Space/Shift+Space 翻页,Home/End 首/末章。
+  // 全局快捷键:j/k 上下章,Esc 退出沉浸,Space/Shift+Space 翻页,Home/End 首/末章。
   // 在输入框/文本域/可编辑区/CodeMirror 中,或处于编辑态时,跳过(翻页同样跳过输入框)。
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      const t = e.target as HTMLElement | null
-      const inField = !!t?.closest('input, textarea, [contenteditable], .cm-editor')
+      const t = e.target instanceof Element ? e.target : null
+      const inField = !!t?.closest('input, textarea, select, [contenteditable], .cm-editor')
+      if (e.defaultPrevented || t?.closest('[role="dialog"]')) return
       switch (e.key) {
         case 'Escape':
           // 仅在沉浸态且未处于编辑/输入时退出沉浸,避免抢占编辑器/抽屉的 Esc。
@@ -132,7 +133,7 @@ export default function App() {
           if (inField || editingId) return
           e.preventDefault(); goLast(); return
         case ' ': {
-          if (inField) return
+          if (inField || t?.closest('button, a, [role="button"], [role="menuitem"], [role="switch"], [role="radio"], [role="slider"]')) return
           const scroller = document.querySelector<HTMLElement>('.main')
           if (!scroller) return
           e.preventDefault()
@@ -165,12 +166,21 @@ export default function App() {
     window.addEventListener('cv:reset', sync)
     return () => window.removeEventListener('cv:reset', sync)
   }, [])
-  // 刷新/重开后由本浏览器恢复上次来源:静态模式重新打开授权过的文件/夹;服务端模式把
-  // 本浏览器记住的 root/排序/标题来源重新下发给服务端(服务端不持久化配置)。
+  // 刷新/重开后由本浏览器恢复上次来源:静态模式重新打开授权过的句柄或只读上传快照;
+  // 服务端模式把本浏览器记住的 root/排序/标题来源重新下发给服务端(服务端不持久化配置)。
+  // restoreTask 缓存这次恢复:StrictMode 下 effect 会跑两次,恢复只发起一次。
+  // 静态模式的载入不经过 reset 广播,故恢复成功后补派发一次,让最近来源 / 阅读位置命名空间跟随。
   useEffect(() => {
     if (!api.restore) return
     let alive = true
-    void api.restore().then((ok) => { if (ok && alive) api.chapters().then(setChapters).catch(() => {}) })
+    restoreTask.current ??= api.restore()
+    void restoreTask.current.then(async (ok) => {
+      if (!ok || !alive) return
+      const chapters = await api.chapters()
+      if (!alive) return
+      setChapters(chapters)
+      if (api.mode === 'browser') window.dispatchEvent(new Event('cv:reset'))
+    }).catch(() => {}).finally(() => { if (alive) setRestoring(false) })
     return () => { alive = false }
   }, [setChapters])
   // WS:连接快照已在服务端自愈;客户端再加一层(belt-and-suspenders):
@@ -181,14 +191,16 @@ export default function App() {
     onStatus: setWsStatus,
     onOpen: () => { api.chapters().then((chapters) => apply({ type: 'reset', chapters })).catch(() => {}) },
   }), [apply, setWsStatus])
-  // 手写 CSS(边框等)用 data-theme 区分明暗,跟随生效后的明暗。
-  useEffect(() => { document.documentElement.dataset.theme = isDark ? 'dark' : 'light' }, [isDark])
-  // <html lang>:影响屏幕阅读器发音、CJK 断行与简/繁字体回退,index.html 里写死的 zh 不够。
+  // 手写 CSS 用 data-theme 区分明暗、data-paper 区分纸张,都跟随生效后的主题。
+  useEffect(() => {
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
+    document.documentElement.dataset.paper = reading.paper
+  }, [isDark, reading.paper])
+  // <html lang>:影响屏幕阅读器发音、CJK 断行与简/繁字体回退,index.html 里写死的 zh-CN 不够。
   useEffect(() => { document.documentElement.lang = LOCALE_TAG[lang] }, [lang])
 
   // a11y:编辑器(Drawer)关闭时把焦点还给阅读区,避免焦点遗留在已卸载的抽屉内。
-  // 触发编辑的 FloatButton 在编辑期间被卸载(remount 后 ref 会失效),故不用其 ref;
-  // 改为聚焦阅读滚动容器(.main),临时赋 tabindex=-1 使其可编程聚焦。
+  // 焦点目标是阅读滚动容器(.main),临时赋 tabindex=-1 使其可编程聚焦。
   const wasEditing = useRef(false)
   useEffect(() => {
     if (wasEditing.current && !editingId) {
@@ -221,96 +233,76 @@ export default function App() {
       }}
     >
       <AntdApp component={false}>
-        <Layout style={{ height: '100vh' }}>
+        <Layout className="mb-shell">
           {!immersive ? (
-            <Header style={{ padding: '8px 12px', height: 'auto', lineHeight: 'normal', display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
+            <Header className="mb-header" inert={restoring}>
               <Toolbar tocCollapsed={tocCollapsed} onToggleToc={() => setTocCollapsed((v) => !v)} />
             </Header>
           ) : null}
-          <Layout hasSider style={{ minHeight: 0, minWidth: 0 }}>
-            {!immersive ? (
+          <Layout hasSider className="mb-workspace">
+            {!immersive && hasBook ? (
               narrow ? (
                 <Drawer
                   placement="left"
-                  width={300}
+                  size="min(320px, 92vw)"
                   open={!tocCollapsed}
                   onClose={() => setTocCollapsed(true)}
                   title={t.toc}
                   styles={{ body: { padding: 0 } }}
                 >
-                  <TocPanel chapters={chapters} activeId={activeId} onJump={jumpFromToc} />
+                  <TocPanel chapters={chapters} activeId={activeId} onJump={jumpFromToc} hideTitle />
                 </Drawer>
               ) : (
                 <Sider
-                  width={300}
-                  theme={theme}
-                  breakpoint="lg"
+                  width={272}
+                  theme={isDark ? 'dark' : 'light'}
                   collapsedWidth={0}
                   collapsed={tocCollapsed}
                   trigger={null}
-                  onBreakpoint={(broken) => setTocCollapsed(broken)}
-                  /* 右缘订线(书脊缝线,.mb-spine)替代实线边框;折叠为 0 宽时不渲染纹样 */
-                  className={tocCollapsed ? undefined : 'mb-spine'}
-                  style={{ overflowY: 'auto', height: '100%' }}
+                  className="mb-sidebar"
+                  inert={tocCollapsed}
                 >
                   <TocPanel chapters={chapters} activeId={activeId} onJump={jumpFromToc} />
                 </Sider>
               )
             ) : null}
-            <Content style={{ height: '100%', minHeight: 0, minWidth: 0, position: 'relative' }}>
-              <AggregatedView />
-              <Drawer
-                open={!!editingId}
-                onClose={() => window.dispatchEvent(new Event('cv:request-close-editor'))}
-                getContainer={false}          /* 在 Content 内就地渲染,绝对定位只覆盖阅读栏 */
-                rootStyle={{ position: 'absolute' }}
-                placement="right"
-                size="100%"
-                title={editingChapter ? fmt(t.editChapterNamed, { title: editingChapter.title }) : t.editChapter}
-                destroyOnHidden
-              >
-                {editingChapter ? (
-                  <Suspense fallback={<Spin description={t.loadingEditor} size="large"><div style={{ padding: 48 }} /></Spin>}>
-                    <ChapterEditor chapter={editingChapter} />
-                  </Suspense>
-                ) : null}
-              </Drawer>
-            </Content>
+            <Layout className="mb-reader">
+              <Content className="mb-reader-content">
+                <AggregatedView restoring={restoring} />
+                <Drawer
+                  open={!!editingId}
+                  onClose={() => window.dispatchEvent(new Event('cv:request-close-editor'))}
+                  getContainer={false}
+                  rootStyle={{ position: 'absolute' }}
+                  placement="right"
+                  size="100%"
+                  title={editingChapter ? fmt(t.editChapterNamed, { title: editingChapter.title }) : t.editChapter}
+                  destroyOnHidden
+                >
+                  {editingChapter ? (
+                    <Suspense fallback={<Spin description={t.loadingEditor} size="large"><div style={{ padding: 48 }} /></Spin>}>
+                      <ChapterEditor chapter={editingChapter} />
+                    </Suspense>
+                  ) : null}
+                </Drawer>
+              </Content>
+              {!immersive && hasBook ? (
+                <Footer className="mb-reader-footer">
+                  <StatusBar />
+                </Footer>
+              ) : null}
+            </Layout>
           </Layout>
-          {!immersive ? (
-            <Footer style={{ padding: '4px 12px', borderTop: '1px solid var(--border)' }}>
-              <StatusBar />
-            </Footer>
-          ) : null}
         </Layout>
         {immersive ? (
           <FloatButton
+            aria-label={t.exitImmersive}
             icon={<FullscreenExitOutlined />}
             tooltip={t.exitImmersive}
             /* 钉在右上角:必须把 antd 默认的 bottom(insetBlockEnd:48)清掉,
                否则 top+bottom 同时生效会把浮钮纵向拉伸成一长条。 */
             style={{ right: 24, top: 24, bottom: 'auto' }}
             onClick={toggleImmersive}
-          />
-        ) : null}
-        {/* 当前章操作浮钮:书签(只读也可用)叠在编辑铅笔之上,二者都作用于「当前章」。 */}
-        {!immersive && !editingId && activeId ? (
-          <FloatButton
-            /* 书签即「藏书印」:用朱砂红,是全局唯一的强调红。 */
-            icon={bookmarks.includes(activeId) ? <StarFilled style={{ color: 'var(--mb-seal)' }} /> : <StarOutlined />}
-            tooltip={bookmarks.includes(activeId) ? t.unbookmark : t.bookmarkCurrent}
-            // 可编辑时编辑铅笔在底(默认 48),书签叠其上;只读时书签独占底位。
-            style={{ right: 24, insetBlockEnd: api.canEdit ? 104 : 48 }}
-            onClick={() => toggleBookmark(activeId)}
-          />
-        ) : null}
-        {!immersive && !editingId && activeId && api.canEdit ? (
-          <FloatButton
-            icon={<EditOutlined />}
-            type="primary"
-            tooltip={t.editCurrentChapter}
-            style={{ right: 24 }}
-            onClick={() => startEditing(activeId)}
           />
         ) : null}
       </AntdApp>

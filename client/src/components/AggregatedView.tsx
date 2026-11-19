@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { Button, Flex, Spin, Typography } from 'antd'
 import GithubSlugger from 'github-slugger'
 import { useStore } from '../store'
-import { CJK_WORDMARK } from '../i18n'
 import { api } from '../api'
 import { clearHighlight, scheduleHighlight } from '../highlight'
 import { cleanBody, extractHeadings } from '../../../core/render'
@@ -40,6 +39,8 @@ const FONT_STACKS: Record<string, string> = {
 function activeFromDom(scroller: HTMLElement, anchor = 80): string | null {
   const top = scroller.getBoundingClientRect().top
   const nodes = scroller.querySelectorAll<HTMLElement>('[data-chapter-id]')
+  // Virtuoso 初始定位完成前会把整个列表设成 visibility:hidden,此时 DOM 位置不可信。
+  if (nodes[0] && getComputedStyle(nodes[0]).visibility === 'hidden') return null
   let current: string | null = null
   for (const n of nodes) {
     if (n.getBoundingClientRect().top - top <= anchor) current = n.dataset.chapterId ?? current
@@ -52,22 +53,21 @@ function activeFromDom(scroller: HTMLElement, anchor = 80): string | null {
  * 显式跳转后的「当前章」怎么定。
  *
  * 跳转落点常在上一章的尾巴上(虚拟列表的条目高度随正文异步载入而变,scrollToIndex
- * 的落点按旧高度算),此时滚动侦测算出的会是上一章 —— 于是状态栏、目录高亮、
- * 右下角的编辑/书签全指向上 一章,用户看着第二章点编辑却打开了第一章。
+ * 的落点按旧高度算),此时滚动侦测算出的会是上一章 —— 于是状态栏的翻章/编辑/书签、
+ * 目录高亮全指向上一章,用户看着第二章点编辑却打开了第一章。
  *
  * 所以:显式跳转后以目标为准;只要算出的还是「目标的前一章」(读者还没走开),
  * 继续用目标;读者翻到别处,就把决定权交还给侦测。
  */
 export function resolveActiveChapter(pinned: string | null, computed: string | null, ids: string[]): string | null {
-  if (!pinned || computed === pinned) return computed
+  if (!pinned || computed === null || computed === pinned) return computed
   const pi = ids.indexOf(pinned)
   const ci = ids.indexOf(computed)
   return pi >= 0 && ci === pi - 1 ? pinned : computed
 }
 
-export function AggregatedView() {
+export function AggregatedView({ restoring = false }: { restoring?: boolean }) {
   const t = useStore((s) => s.t)
-  const lang = useStore((s) => s.lang)
   const chapters = useStore((s) => s.chapters)
   const loaded = useStore((s) => s.loaded)
   const setActive = useStore((s) => s.setActive)
@@ -78,7 +78,7 @@ export function AggregatedView() {
   const ref = useRef<VirtuosoHandle>(null)
   // 滚动容器存为 state(而非仅 ref):Virtuoso 在本组件首个 effect 跑完之后才回调
   // 赋值,若只用 ref,scroll-spy effect 首跑时拿到 null 便提前返回,且不会再重绑——
-  // 短文档(不滚动)将永远停在 activeId=null,导致翻章/书签/编辑浮钮全部禁用。
+  // 短文档(不滚动)将永远停在 activeId=null,导致状态栏的翻章/书签/编辑全部禁用。
   // 用 state 驱动 effect:容器一旦挂上即重跑,立刻 onScroll() 选出首章。
   const [scrollerEl, setScrollerEl] = useState<HTMLElement | null>(null)
   // 显式跳转后钉住的「当前章」(见 cv:jump / onScroll)。
@@ -87,7 +87,7 @@ export function AggregatedView() {
   // 用来作废上一次还排着队的重试(见 scheduleHighlight)。
   const hlTokenRef = useRef(0)
 
-  // 记忆化阅读样式:setActive 每帧滚动都会重渲染本组件,避免每次重建对象传给 Virtuoso style 造成抖动。
+  // 记忆化阅读样式:滚动换章时 setActive 会重渲染本组件,避免每次重建对象传给 Virtuoso style 造成抖动。
   const readingStyle = useMemo(
     () =>
       ({
@@ -111,7 +111,7 @@ export function AggregatedView() {
   const chapterIdsRef = useRef(chapterIds)
   chapterIdsRef.current = chapterIds
 
-  // 当前 root(用于命名空间化位置 key)。从 config 拉取;root 变化(切库/reset)后重置恢复守卫。
+  // 当前 root(用于命名空间化位置 key)。从 config 拉取;切库 / reset 后重读,位置 key 随之切换。
   const [root, setRoot] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
@@ -127,7 +127,7 @@ export function AggregatedView() {
     return () => { alive = false; window.removeEventListener('cv:reset', onReset) }
   }, [])
 
-  // 静态模式的来源是异步载入的(restore / 选择 / 上传),载入不经过 reset 广播,故首批章节
+  // 静态模式的来源是异步载入的(restore / 选择 / 上传),载入后 root 才就绪,故首批章节
   // 到位后补取一次 config,让 root(阅读位置命名空间 key)跟上当前来源。否则阅读位置会被存到
   // 未命名空间的 key,刷新后用命名空间 key 读取而错位、无法恢复。
   // (服务端模式 root 启动即就绪,这里只是一次无害的同值刷新。)
@@ -136,31 +136,31 @@ export function AggregatedView() {
     void api.getConfig().then((cfg) => setRoot(cfg.root)).catch(() => {})
   }, [chapters.length])
 
-  const posKey = useMemo(() => posKeyForRoot(root), [root])
+  const posKey = posKeyForRoot(root)
   const posKeyRef = useRef(posKey)
   posKeyRef.current = posKey
 
-  // 记住上次浏览位置:用当前 root 命名空间下保存的章节 id。
-  const savedPosRef = useRef<string | null>(null)
-  const restoredRef = useRef(false)
+  // 让虚拟列表在真正挂载并测量后自行定位。恢复书库的加载界面期间没有可滚动的列表。
+  const initialIndex = useMemo(() => {
+    if (restoring || chapterIds.length === 0) return 0
+    const saved = localStorage.getItem(posKey)
+    return saved ? Math.max(0, chapterIds.indexOf(saved)) : 0
+  }, [chapterIds, posKey, restoring])
 
-  // root(命名空间 key)变化时:重置恢复守卫,并读取新书库自己保存的位置,
-  // 让切库后恢复到「该书」的上次位置,而非被一次性守卫跳过。
-  useEffect(() => {
-    restoredRef.current = false
-    savedPosRef.current = localStorage.getItem(posKey)
-  }, [posKey])
-
-  // 首次拿到章节列表后,恢复到上次所在章节(每个 root 各恢复一次)。
-  useEffect(() => {
-    if (restoredRef.current || chapters.length === 0) return
-    restoredRef.current = true
-    const saved = savedPosRef.current
-    if (!saved) return
-    const index = chapters.findIndex((c) => c.id === saved)
-    // index >= 0 即有效:保存的位置可能合法地位于 0(如重排后),恢复到 0 是视觉无操作但语义正确。
-    if (index >= 0) setTimeout(() => ref.current?.scrollToIndex({ index, align: 'start' }), 60)
-  }, [chapters, posKey])
+  const positionedBook = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!loaded || restoring || chapterIds.length === 0) {
+      positionedBook.current = null
+      pinnedRef.current = null
+      return
+    }
+    if (positionedBook.current === posKey) return
+    positionedBook.current = posKey
+    // 初始滚动可能在正文挂载前完成。直接用同一目标同步目录和底栏。
+    const id = chapterIds[initialIndex]
+    pinnedRef.current = id
+    setActive(id)
+  }, [chapterIds, initialIndex, loaded, posKey, restoring, setActive])
 
   // App 的 TOC onJump 通过 window 事件桥接;这里转成 Virtuoso 的 scrollToIndex。
   useEffect(() => {
@@ -168,13 +168,14 @@ export function AggregatedView() {
       const id = (e as CustomEvent<string>).detail
       const index = chaptersRef.current.findIndex((c) => c.id === id)
       if (index < 0) return
-      ref.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' })
       // 跳转目标即「当前章」:虚拟列表的条目高度随正文异步载入而变,落点常差出
       // 两百来像素 —— 章标题停在视口上沿之下,滚动侦测会把当前章判成上一章,
-      // 右下角的编辑/书签就落到别的文件(用户看着第二章,点编辑却打开了第一章)。
+      // 状态栏的编辑/书签就落到别的文件(用户看着第二章,点编辑却打开了第一章)。
       // 这里钉住目标,读者翻到别处再交还给侦测(见下方 onScroll 的处理)。
       pinnedRef.current = id
       setActive(id)
+      localStorage.setItem(posKeyRef.current, id)
+      ref.current?.scrollToIndex({ index, align: 'start' })
     }
     window.addEventListener('cv:jump', h)
     return () => window.removeEventListener('cv:jump', h)
@@ -213,6 +214,7 @@ export function AggregatedView() {
     const onScroll = () => {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
+        if (!el.isConnected) return
         const computed = activeFromDom(el)
         const pinned = pinnedRef.current
         const id = resolveActiveChapter(pinned, computed, chapterIdsRef.current)
@@ -225,7 +227,7 @@ export function AggregatedView() {
     onScroll()
     // 首章节点常在容器赋值之后若干帧才由 Virtuoso 挂载;靠 scroll 事件等不到(短文档
     // 不滚动)。用 MutationObserver 监听章节节点出现/变化,首次挂载即算出 activeId,
-    // 使翻章/书签/编辑浮钮在不滚动时也正常点亮。
+    // 使状态栏的翻章/书签/编辑在不滚动时也正常可用。
     const mo = new MutationObserver(onScroll)
     mo.observe(el, { childList: true, subtree: true })
     return () => { el.removeEventListener('scroll', onScroll); mo.disconnect(); cancelAnimationFrame(raf) }
@@ -247,11 +249,11 @@ export function AggregatedView() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  // 加载中(首次拉取尚未完成):居中 Spin,沿用阅读样式容器以保留纸张/夜间背景。
-  if (!loaded) {
+  // 加载中(首次拉取尚未完成,或正在恢复上次的本地书库):居中 Spin,沿用阅读样式容器以保留纸张/夜间背景。
+  if (!loaded || restoring) {
     return (
       <Flex className="main" style={readingStyle} align="center" justify="center">
-        <Spin description={t.loading} size="large"><div style={{ padding: 24 }} /></Spin>
+        <Spin description={restoring ? t.localRestoring : t.loading} size="large"><div style={{ padding: 24 }} /></Spin>
       </Flex>
     )
   }
@@ -259,51 +261,47 @@ export function AggregatedView() {
   // 已加载但确实为空:给出引导而非空白。
   if (chapters.length === 0) {
     return (
-      <Flex className="main" style={readingStyle} align="center" justify="center">
-        {/* 空库首屏两种后端共用同一张脸:打开就知道这是什么、下一步做什么。
-            以前品牌主视觉只给静态版,而 CLI / 服务端用户(产品的主路径)看到的是一枚 antd Empty。 */}
-        <div className="mb-hero" style={{ overflowY: 'auto', maxHeight: '100%' }}>
-          <BrandMark size={72} />
-          {CJK_WORDMARK[lang] ? (
-            <>
-              <div className="mb-hero-name">文集</div>
-              <div className="mb-hero-latin">MARKBOOK</div>
-            </>
-          ) : (
-            // 英文:拉丁名接管主字标,不再另起一行重复 MARKBOOK
-            <div className="mb-hero-name mb-hero-name-latin">MarkBook</div>
-          )}
-          <p className="mb-hero-tagline">{t.aggregateTagline}</p>
-          <p className="mb-hero-sub">{t.aggregateIntro}</p>
-          <div className="mb-hero-stitch" aria-hidden />
-          {api.mode === 'browser' ? (
-            // 静态模式:来源选择(授权文件夹 / 单文件 / 示例)
-            <SourcePicker />
-          ) : (
-            // 服务端模式:书库由配置决定,出口就是设置弹窗
-            <div className="mb-source" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 13, textAlign: 'center' }}>{t.emptyServerHint}</Typography.Text>
-              <Button type="primary" onClick={() => window.dispatchEvent(new Event('cv:open-settings'))}>
-                {t.openSettings}
-              </Button>
+      <div className="main mb-start" style={readingStyle}>
+        <section className="mb-hero">
+          <div className="mb-hero-content">
+            <h1 className="mb-hero-title">{t.aggregateTagline}</h1>
+            <p className="mb-hero-sub">{t.aggregateIntro}</p>
+            {api.mode === 'browser' ? (
+              <SourcePicker />
+            ) : (
+              <div className="mb-source">
+                <Button type="primary" size="large" onClick={() => window.dispatchEvent(new Event('cv:open-settings'))}>
+                  {t.openSource}
+                </Button>
+                <Typography.Text type="secondary">{t.emptyServerHint}</Typography.Text>
+              </div>
+            )}
+          </div>
+          <div className="mb-hero-art" aria-hidden>
+            <div className="mb-hero-illustration">
+              <div className="mb-hero-cover">
+                <BrandMark size={240} />
+              </div>
             </div>
-          )}
-        </div>
-      </Flex>
+          </div>
+        </section>
+      </div>
     )
   }
 
   return (
     <>
       <Virtuoso
+        key={posKey}
         ref={ref}
         scrollerRef={(el) => { setScrollerEl((el as HTMLElement) ?? null) }}
-        className="main"
+        className="main mb-pages"
         style={readingStyle}
         data={chapters}
+        initialTopMostItemIndex={initialIndex}
         computeItemKey={(_, c) => c.id}
-        itemContent={(_, c) => (
-          <div style={{ padding: '0 24px' }}>
+        itemContent={(index, c) => (
+          <div className={index === chapters.length - 1 ? 'mb-chapter-page mb-chapter-page-last' : 'mb-chapter-page'}>
             <ChapterItem chapter={c} />
           </div>
         )}

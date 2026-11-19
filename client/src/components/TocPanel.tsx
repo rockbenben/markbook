@@ -5,12 +5,12 @@ import type { MenuProps } from 'antd'
 import type { Chapter } from '../../../shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
-import { fmt } from '../i18n'
+import { fmt, LOCALE_TAG } from '../i18n'
 import { apiErrorText } from '../i18n/errors'
 import { ChapterLabel } from './ChapterLabel'
 import { TocTree } from './TocTree'
 
-interface Props { chapters: Chapter[]; activeId: string | null; onJump: (id: string) => void }
+interface Props { chapters: Chapter[]; activeId: string | null; onJump: (id: string) => void; hideTitle?: boolean }
 
 const volKey = (volume: string) => `vol:${volume}`
 
@@ -42,7 +42,7 @@ function buildItems(
   return items
 }
 
-export function TocPanel({ chapters, activeId, onJump }: Props) {
+export function TocPanel({ chapters, activeId, onJump, hideTitle }: Props) {
   const t = useStore((s) => s.t)
   const lang = useStore((s) => s.lang)
   const { message } = App.useApp()
@@ -115,7 +115,7 @@ export function TocPanel({ chapters, activeId, onJump }: Props) {
     return c?.volume ? volKey(c.volume) : null
   }, [chapters, activeId])
 
-  // activeId 变化时,确保当前章所在 SubMenu 处于展开(合并,不收起用户已开的其它卷)。
+  // 当前章所在卷变化时,确保该 SubMenu 处于展开(合并,不收起用户已开的其它卷)。
   useEffect(() => {
     if (!activeVolKey) return
     setOpenKeys((prev) => (prev.includes(activeVolKey) ? prev : [...prev, activeVolKey]))
@@ -131,7 +131,7 @@ export function TocPanel({ chapters, activeId, onJump }: Props) {
   }, [filter, items])
 
   // 「强势定位」vs「温和跟随」:相邻步进(scroll-spy 阅读)用 nearest 不打扰用户;其余
-  // (冷启动 / 恢复 / TOC 跳转 / 跨多章)用 center 强势居中。判定基于 activeId 在章节列表
+  // (冷启动 / 恢复 / 跨多章的 TOC 跳转)用 center 强势居中。判定基于 activeId 在章节列表
   // 中的位移,且只在 activeId 真正变化时更新——避免被 openKeys / 过滤引发的重跑误判。
   const chaptersRef = useRef(chapters)
   chaptersRef.current = chapters
@@ -182,24 +182,31 @@ export function TocPanel({ chapters, activeId, onJump }: Props) {
   }, [activeId])
 
   return (
-    <div ref={ref}>
-      <div style={{ padding: '8px 12px', display: 'flex', gap: 8 }}>
-        <Input
-          allowClear
-          prefix={<SearchOutlined />}
-          placeholder={t.filterChapters}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        {api.canEdit ? (
-          <Tooltip title={t.newChapter}>
-            <Button
-              icon={<PlusOutlined />}
-              aria-label={t.newChapter}
-              onClick={() => { setCreateTitle(''); setCreateOpen(true) }}
-            />
-          </Tooltip>
-        ) : null}
+    <nav ref={ref} className="mb-toc" aria-label={t.toc}>
+      <div className="mb-toc-header">
+        <div className="mb-toc-heading">
+          {hideTitle ? null : <h2>{t.toc}</h2>}
+          <span>{fmt(t.chapterCount, { count: chapters.length.toLocaleString(LOCALE_TAG[lang]) })}</span>
+        </div>
+        <div className="mb-toc-filter">
+          <Input
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder={t.filterChapters}
+            aria-label={t.filterChapters}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+          {api.canEdit ? (
+            <Tooltip title={t.newChapter}>
+              <Button
+                icon={<PlusOutlined />}
+                aria-label={t.newChapter}
+                onClick={() => { setCreateTitle(''); setCreateOpen(true) }}
+              />
+            </Tooltip>
+          ) : null}
+        </div>
       </div>
       {filter.trim() && filtered.length === 0 ? (
         <div className="mb-toc-empty">{t.noFilteredChapters}</div>
@@ -216,7 +223,7 @@ export function TocPanel({ chapters, activeId, onJump }: Props) {
       ) : (
         <Menu
           mode="inline"
-          // 关掉 inline 子菜单展开/收起动画:展开变为同步布局,使下方「滚动当前章入视口」
+          // 关掉 inline 子菜单展开/收起动画:展开变为同步布局,使「滚动当前章入视口」
           // 在卷展开后读到的几何即时准确(否则动画期间高度为 0 / display:none,定位落点会错,
           // 多卷时尤甚)。TOC 展开也更跟手。
           motion={{ motionName: '' }}
@@ -280,6 +287,6 @@ export function TocPanel({ chapters, activeId, onJump }: Props) {
       >
         {fmt(t.deleteChapterBody, { title: deleteTarget?.title ?? '' })}
       </Modal>
-    </div>
+    </nav>
   )
 }

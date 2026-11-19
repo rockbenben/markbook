@@ -71,11 +71,11 @@ const inflight = new Set<string>()
 
 /**
  * 正文缓存上限:聚合整本(数千章)时,contentById 会把全书正文常驻浏览器内存。
- * 超过 MAX_CACHED 时按「最久未使用」淘汰离屏章节。被淘汰的章节滚回视口时
+ * 超过 MAX_CACHED 时按载入先后淘汰离屏章节。被淘汰的章节滚回视口时
  * ensureContent 会重新取(已有 loading 态兜底),因此淘汰离屏内容是安全的。
  */
 const MAX_CACHED = 200
-/** 使用顺序记录:队尾为最近使用(写入/读取即重新入队尾)。仅 contentById 的 key。 */
+/** 载入顺序记录:队尾为最近取到正文的章节(成功取数即移到队尾)。仅 contentById 的 key。 */
 const lruOrder: string[] = []
 function touchLru(id: string) {
   const i = lruOrder.indexOf(id)
@@ -83,7 +83,7 @@ function touchLru(id: string) {
   lruOrder.push(id)
 }
 /**
- * 把 next 缓存裁剪到 ≤ MAX_CACHED:从最久未使用端淘汰,但永不淘汰当前活动章
+ * 把 next 缓存裁剪到 ≤ MAX_CACHED:从最久未载入的一端淘汰,但永不淘汰当前活动章
  * (activeChapterId)或正在编辑章(editingId)。返回裁剪后的新缓存对象。
  */
 function evictContent(

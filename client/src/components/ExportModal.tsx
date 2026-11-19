@@ -25,7 +25,7 @@ export function ExportModal() {
   const [format, setFormat] = useState<Format>('txt')
   const [scope, setScope] = useState<string>(ALL_SCOPE)
 
-  // EPUB 由服务端 epub-gen 生成(node-only);静态版无后端,故不提供该格式。
+  // EPUB 由服务端 epub-gen-memory 生成(node-only);静态版无后端,故不提供该格式。
   const formatOptions = useMemo(
     () => (api.mode === 'browser' ? FORMAT_OPTIONS.filter((o) => o.value !== 'epub') : FORMAT_OPTIONS),
     [],

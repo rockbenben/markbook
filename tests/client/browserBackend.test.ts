@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { BrowserBackend } from '../../client/src/backend/browser'
 import type { FileEntry } from '../../client/src/backend/browserStore'
 import { makeFs, idOf } from './helpers/fsMock'
@@ -18,6 +18,23 @@ function setup() {
 }
 
 beforeEach(() => localStorage.clear())
+
+describe('Opening a local folder', () => {
+  it('keeps the current chapters when a selected folder contains no supported files', async () => {
+    const { be } = setup()
+    const onReading = vi.fn()
+    vi.stubGlobal('showDirectoryPicker', async () => makeFs({}).root)
+    try {
+      await expect(be.pickRoot(onReading)).rejects.toMatchObject({ body: { error: 'no_text_files' } })
+      expect(onReading).toHaveBeenCalledOnce()
+      expect(await be.chapters()).toHaveLength(SEED.length)
+      await expect(be.loadFiles([new File(['image'], 'image.png')])).rejects.toMatchObject({ body: { error: 'no_text_files' } })
+      expect(await be.chapters()).toHaveLength(SEED.length)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
 
 describe('BrowserBackend editing (folder mode)', () => {
   it('save 写回文件并返回新内容', async () => {

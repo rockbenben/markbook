@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { App, Alert, Button, Modal, Segmented, Space, Switch } from 'antd'
-import { EditorView, keymap, type Extension } from '@codemirror/view'
-import { EditorState } from '@codemirror/state'
+import { EditorView, keymap } from '@codemirror/view'
+import { EditorState, type Extension } from '@codemirror/state'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { search, searchKeymap } from '@codemirror/search'
@@ -93,7 +93,7 @@ export function ChapterEditor({ chapter }: { chapter: Chapter }) {
   // 否则较早(较小)的文本可能后落盘而覆盖较新的编辑,且 editBaseMtime 推进不一致。
   const isSavingRef = useRef(false)
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  // status/冲突/保存中等供闭包(自动保存定时器、关闭守卫)读取最新值的 ref。
+  // status 的 ref:自动保存定时器里读最新值,避免闭包拿到旧 status。
   const statusRef = useRef(status)
   statusRef.current = status
 

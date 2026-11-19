@@ -2,13 +2,15 @@
  * 界面文案表的类型定义。
  *
  * 只放**界面固定文案**，不放你的书稿内容。
- * 加一种语言 = 新建一份实现了 UIStrings 的文件，TypeScript 会替你检查有没有漏译。
+ * 加一种语言 = 新建一份实现了 UIStrings 的文件，再到 index.ts 的 Lang / TABLES 里登记 ——
+ * TypeScript 会替你检查三张表有没有漏译。新增键要三语同时补；占位符写成 `{name}`，
+ * 同一键在三张表里的占位符名称必须一致（tests/client/i18nLang.test.ts 会查）。
  */
 export interface UIStrings {
   /* 品牌 */
   appName: string;
 
-  /* 顶栏 · 导航 */
+  /* 顶栏 · 导航（翻章按钮在底栏） */
   toc: string;
   showToc: string;
   hideToc: string;
@@ -48,12 +50,28 @@ export interface UIStrings {
   create: string;
   preview: string;
   loading: string;
+  localSourceHint: string;
+  folderPreferences: string;
+  folderPreferencesHint: string;
+  localSelecting: string;
+  localReading: string;
+  localRestoring: string;
+  localOpened: string;
+  localOpenedReadOnly: string;
+  localCancelled: string;
+  localPermissionDenied: string;
+  noTextFiles: string;
+  unsupportedTextFile: string;
+  settingsLoadFailed: string;
+  settingsSaved: string;
   loadChapterFailed: string;
   retry: string;
   prevPage: string;
   nextPage: string;
 
   /* 来源选择 */
+  openSource: string;
+  chapterCount: string;
   openFolder: string;
 
   /* 章节 */

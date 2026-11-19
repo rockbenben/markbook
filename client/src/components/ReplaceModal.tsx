@@ -8,12 +8,11 @@ import { apiErrorText } from '../i18n/errors'
 
 type Preview = { total: number; chapters: { id: string; title: string; count: number }[] } | null
 
-/** 全局跨章查找替换:预览命中章节,确认后全部替换(章节列表经 WS reset 自动刷新)。 */
+/** 全局跨章查找替换:预览命中章节,确认后全部替换(章节列表经 reset 广播自动刷新)。 */
 export function ReplaceModal() {
   const t = useStore((s) => s.t)
   const lang = useStore((s) => s.lang)
-  // 数字分组跟界面语言走,不留写死的区域:那等于退回浏览器默认区域,
-  // ar-EG 下会渲染出东阿拉伯数字。
+  // 数字分组跟界面语言走,不写死区域:写死(或交给浏览器默认区域)会让分组习惯和界面语言脱节。
   const nf = (n: unknown) => Number(n).toLocaleString(LOCALE_TAG[lang])
   const { message, modal } = App.useApp()
   const [open, setOpen] = useState(false)
@@ -65,7 +64,7 @@ export function ReplaceModal() {
 
   return (
     <>
-      {/* 菜单项自带文字，不再叠一层 tooltip：同菜单里的 BarButton 也不叠。 */}
+      {/* 菜单项自带文字，不再叠一层 tooltip。 */}
       <Button icon={<SwapOutlined />} onClick={() => setOpen(true)}>{t.findReplace}</Button>
       <Modal
         title={t.findReplaceTitle}

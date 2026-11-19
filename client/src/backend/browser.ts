@@ -6,7 +6,7 @@ import type { Backend, BrowseResult, SubscribeHandlers } from './types'
 import { BrowserStore, type FileEntry } from './browserStore'
 import { BrowserSingleFileStore } from './singleFileStore'
 import {
-  readDirectory, supportsFsAccess, filesToEntries, uploadFolderName,
+  readDirectory, supportsFsAccess, filesToEntries, uploadFolderName, isTextFile,
   writeFileAt, deleteEntryAt, statMtimeAt,
   readFileHandle, writeFileHandle,
   type DirHandleLike, type WritableDirHandleLike, type FileHandleRW,
@@ -31,6 +31,14 @@ const badRequest = (error: string, message: string, detail?: string) =>
 // (没有码时客户端只能回落到一句笼统的「浏览失败」,把「静态模式不支持」说没了)。
 const unsupported = (error: string, message: string) =>
   Object.assign(new Error(message), { body: { error, message } })
+
+function requireTextEntries(entries: FileEntry[]): void {
+  if (!entries.length) throw badRequest('no_text_files', TABLES[loadLang()].noTextFiles)
+}
+
+function requireTextFile(name: string): void {
+  if (!isTextFile(name)) throw badRequest('unsupported_text_file', TABLES[loadLang()].unsupportedTextFile)
+}
 
 export class BrowserBackend implements Backend {
   readonly mode = 'browser' as const
@@ -122,26 +130,40 @@ export class BrowserBackend implements Backend {
 
   // ── 选择来源 ──
   /** 选目录(FS Access,可编辑)。 */
-  async pickRoot(): Promise<AppConfig | null> {
+  async pickRoot(onReading?: () => void): Promise<AppConfig | null> {
     const picker = (globalThis as { showDirectoryPicker?: () => Promise<RootHandle> }).showDirectoryPicker
     if (!supportsFsAccess() || !picker) return null
     let handle: RootHandle
-    try { handle = await picker() } catch { return null }
-    this.loadEntries(handle, await readDirectory(handle))
+    try { handle = await picker() } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return null
+      throw err
+    }
+    onReading?.()
+    const entries = await readDirectory(handle)
+    requireTextEntries(entries)
+    this.loadEntries(handle, entries)
     void saveRecent(handle, handle.name, 'directory')
     void clearUploadSnapshot() // 改用可持久化句柄,清掉只读上传快照
     return saveBrowserConfig({ root: handle.name })
   }
   /** 选单个文件(FS Access,可编辑)。 */
-  async pickFile(): Promise<AppConfig | null> {
+  async pickFile(onReading?: () => void): Promise<AppConfig | null> {
     const picker = (globalThis as { showOpenFilePicker?: (o?: unknown) => Promise<FileHandleRW[]> }).showOpenFilePicker
     if (!picker) return null
     let handles: FileHandleRW[]
     try {
-      handles = await picker({ types: [{ description: TABLES[loadLang()].textLabel, accept: { 'text/*': ['.md', '.txt'] } }] })
-    } catch { return null }
+      handles = await picker({
+        excludeAcceptAllOption: true,
+        types: [{ description: TABLES[loadLang()].textLabel, accept: { 'text/*': ['.md', '.txt'] } }],
+      })
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return null
+      throw err
+    }
     const fh = handles[0]
     if (!fh) return null
+    requireTextFile(fh.name)
+    onReading?.()
     const { content, mtime } = await readFileHandle(fh)
     this.openSingle(fh, content, fh.name, mtime)
     void saveRecent(fh, fh.name, 'file')
@@ -151,16 +173,18 @@ export class BrowserBackend implements Backend {
   /** 上传文件夹(只读)。 */
   async loadFiles(files: File[]): Promise<AppConfig> {
     const entries = await filesToEntries(files)
+    requireTextEntries(entries)
     const name = uploadFolderName(files) || TABLES[loadLang()].uploadedSuffix
     this.loadEntries(null, entries)
-    void saveUploadSnapshot({ kind: 'folder', name, entries }) // 缓存以便刷新后只读重开
+    await saveUploadSnapshot({ kind: 'folder', name, entries }) // 缓存以便刷新后只读重开
     return saveBrowserConfig({ root: name })
   }
   /** 上传单个文件(只读)。 */
   async loadSingleFile(file: File): Promise<AppConfig> {
+    requireTextFile(file.name)
     const content = await file.text()
     this.openSingle(null, content, file.name, file.lastModified)
-    void saveUploadSnapshot({ kind: 'file', name: file.name, content, mtime: file.lastModified })
+    await saveUploadSnapshot({ kind: 'file', name: file.name, content, mtime: file.lastModified })
     return saveBrowserConfig({ root: file.name })
   }
 
@@ -196,23 +220,24 @@ export class BrowserBackend implements Backend {
     }
   }
 
-  /** 刷新后尝试静默恢复:优先已授权的最近句柄;否则用只读上传快照(Firefox/Safari)。 */
+  /** 刷新后尝试恢复最近打开的书库，含上传降级保存的只读快照。 */
   async restore(): Promise<boolean> {
     try {
-      // 句柄尝试单独包 try:queryPermission / 读取若抛错,仍能落到下方的上传快照兜底。
-      try {
-        const e = (await loadRecents())[0]
-        if (e) {
-          const h = e.handle as { queryPermission?: (o: { mode: string }) => Promise<string> }
-          const q = h.queryPermission
-          if (!q || (await q.call(h, { mode: 'readwrite' })) === 'granted') {
-            await this.openFromHandle(e.handle as { kind?: string; name?: string })
-            return true
-          }
-          // 句柄需重新授权(prompt):不自动加载,留给用户从「最近打开」点选(下方仍尝试快照兜底)。
-        }
-      } catch { /* 句柄不可用:继续尝试上传快照 */ }
       const snap = await loadUploadSnapshot()
+      // 当前来源是只读快照时，避免较早的已授权句柄覆盖它。
+      if (!snap || snap.name !== loadBrowserConfig().root) {
+        try {
+          const e = (await loadRecents())[0]
+          if (e) {
+            const h = e.handle as { queryPermission?: (o: { mode: string }) => Promise<string> }
+            const q = h.queryPermission
+            if (!q || (await q.call(h, { mode: 'read' })) === 'granted') {
+              await this.openFromHandle(e.handle as { kind?: string; name?: string })
+              return true
+            }
+          }
+        } catch { /* 句柄不可用:继续尝试上传快照 */ }
+      }
       if (snap) {
         if (snap.kind === 'file') this.openSingle(null, snap.content, snap.name, snap.mtime)
         else this.loadEntries(null, snap.entries)
@@ -237,9 +262,10 @@ export class BrowserBackend implements Backend {
       if (!e) return false
       const h = e.handle as { requestPermission?: (o: { mode: string }) => Promise<string> }
       const rq = h.requestPermission
-      if (rq && (await rq.call(h, { mode: 'readwrite' })) !== 'granted') return false
+      if (rq && (await rq.call(h, { mode: 'read' })) !== 'granted') return false
       await this.openFromHandle(e.handle as { kind?: string; name?: string })
       void saveRecent(e.handle, e.name, e.kind) // 置顶
+      void clearUploadSnapshot()
       return true
     } catch {
       return false
@@ -441,7 +467,7 @@ export class BrowserBackend implements Backend {
     const getContent = async (id: string) => this.active().raw(id).content
     const book = loadBrowserConfig().root.replace(/\.[^.]+$/, '') || TABLES[loadLang()].export
     // 导出管线(unified/remark)按需加载,不进首屏 bundle。
-    // 仅支持纯前端可生成的格式;EPUB 依赖服务端(epub-gen,node-only),静态版不提供——
+    // 仅支持纯前端可生成的格式;EPUB 依赖服务端的 epub-gen-memory(node-only),静态版不提供——
     // 显式返回 null,避免落入兜底分支把 EPUB 静默导成 TXT。
     const { buildTxt, buildMarkdown, buildHtml } = await import('../../../core/export')
     const result =

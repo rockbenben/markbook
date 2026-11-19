@@ -156,14 +156,14 @@ const serverApi: Backend = {
 }
 
 // 构建期开关:`vite build --mode static` 经 vite.config 的 define 注入 __CV_STATIC__=true。
-// 非静态构建 / 测试环境下该标识未定义,typeof 守卫使其安全回落到服务端模式。
+// 非静态构建下为 false;若某环境不经 Vite 注入,typeof 守卫会安全回落到服务端模式。
 declare const __CV_STATIC__: boolean
 const STATIC = typeof __CV_STATIC__ !== 'undefined' && __CV_STATIC__ === true
 
 /** 当前生效的后端:静态构建用浏览器后端,否则用服务端后端。 */
 export const api: Backend = STATIC ? browserApi : serverApi
 
-/** 导出下载 URL(服务端模式);静态模式返回 null(导出走客户端 blob,后续阶段)。 */
+/** 导出下载 URL(服务端模式);静态模式返回 null(导出走 exportToBlob 的客户端 blob)。 */
 export function exportUrl(format: string, scope?: string): string | null {
   return api.exportUrl(format, scope)
 }

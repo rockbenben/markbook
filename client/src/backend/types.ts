@@ -1,5 +1,6 @@
 // 后端抽象:阅读 UI 只依赖这个接口,不直接耦合 HTTP 或文件系统。
-// 两种实现:ServerBackend(现有 Fastify HTTP + WS)与 BrowserBackend(纯静态,FS Access)。
+// 两种实现:服务端版(api.ts 的 serverApi,走 Fastify HTTP + WS)与浏览器版
+// (browser.ts 的 BrowserBackend,纯静态,文件走 FS Access)。
 import type { Chapter, RawResponse, SearchHit, ReplaceResult, AppConfig, WSMessage } from '../../../shared/types'
 import type { TidyOptions } from '../../../core/tidy'
 import type { WSStatus } from '../wsClient'
@@ -21,7 +22,7 @@ export interface SubscribeHandlers {
 export interface Backend {
   /** 运行模式;UI 据此做能力裁剪。 */
   readonly mode: 'server' | 'browser'
-  readonly canEdit: boolean        // 新建 / 重命名 / 删除 / 保存 / 替换
+  readonly canEdit: boolean        // 新建 / 重命名 / 删除 / 保存 / 替换 / 整理
   readonly canExport: boolean      // 导出
   readonly canBrowsePaths: boolean // 服务端目录树浏览(浏览器模式改用 pickRoot)
 
@@ -44,9 +45,9 @@ export interface Backend {
   asset?(path: string): Promise<string | null>
 
   /** 浏览器模式:弹出系统目录选择器,选定后载入并返回新配置(取消返回 null)。 */
-  pickRoot?(): Promise<AppConfig | null>
+  pickRoot?(onReading?: () => void): Promise<AppConfig | null>
   /** 浏览器模式:选单个文件(单文件拆章,可编辑);取消返回 null。 */
-  pickFile?(): Promise<AppConfig | null>
+  pickFile?(onReading?: () => void): Promise<AppConfig | null>
   /** 浏览器上传降级(只读):用 <input webkitdirectory> 选到的 File[] 载入。 */
   loadFiles?(files: File[]): Promise<AppConfig | null>
   /** 浏览器上传降级(只读):上传单个文件,按标题拆章。 */

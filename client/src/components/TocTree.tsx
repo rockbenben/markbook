@@ -48,13 +48,13 @@ export function TocTree({ chapters, activeId, onJump, onRename, onDelete, onReor
   const byId = useMemo(() => new Map(chapters.map((c) => [c.id, c])), [chapters])
   const treeData = useMemo(() => buildTree(chapters, onRename, onDelete), [chapters, onRename, onDelete])
 
-  // 展开所有卷(手动模式默认全展开,便于拖动)。
+  // 卷固定全展开(受控 expandedKeys,不可折叠):手动排序要能拖到任意位置。
   const volKeys = useMemo(
     () => Array.from(new Set(chapters.filter((c) => c.volume !== null).map((c) => VOL_PREFIX + c.volume!))),
     [chapters],
   )
 
-  // 当前章滚入视口(与 Menu 版等价的轻量实现)。
+  // 当前章滚入视口(Menu 版的轻量实现:统一 nearest,不做强势/温和之分)。
   useEffect(() => {
     if (!activeId) return
     const root = ref.current

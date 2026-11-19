@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { BrowserBackend } from '../../client/src/backend/browser'
 
 // 可读写的单文件句柄 mock(内容存在闭包里,createWritable 关闭时落定、mtime 自增)。
@@ -40,6 +40,24 @@ const idOf = async (be: BrowserBackend, title: string) =>
   (await be.chapters()).find((c) => c.title === title)!.id
 
 describe('BrowserBackend single-file mode', () => {
+  it('reports cancellation separately from picker errors and preserves the current book', async () => {
+    const { be } = await setup()
+    const onReading = vi.fn()
+    const picker = vi.fn()
+      .mockRejectedValueOnce(new DOMException('Canceled', 'AbortError'))
+      .mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'))
+    vi.stubGlobal('showOpenFilePicker', picker)
+    try {
+      await expect(be.pickFile(onReading)).resolves.toBeNull()
+      await expect(be.pickFile(onReading)).rejects.toMatchObject({ name: 'NotAllowedError' })
+      await expect(be.loadSingleFile(new File(['content'], 'invalid.pdf'))).rejects.toMatchObject({ body: { error: 'unsupported_text_file' } })
+      expect(onReading).not.toHaveBeenCalled()
+      expect(await be.chapters()).toHaveLength(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('pickFile 载入并按标题拆章,可编辑', async () => {
     const { be, cfg } = await setup()
     expect(cfg?.root).toBe('我的书.md')

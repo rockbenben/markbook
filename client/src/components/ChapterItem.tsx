@@ -4,7 +4,7 @@ import { useStore } from '../store'
 import type { Chapter } from '../../../shared/types'
 
 // markdown 渲染链(react-markdown + micromark + highlight.js)是本应用最大的单块。
-// 未选书的首屏、以及正文尚未取到的章节都不需要它,故按需拉取,别进首屏 eager 图。
+// 空书库首屏、以及还没滚动到可见范围的章节都不需要它,故按需拉取,别进首屏 eager 图。
 const ChapterBlock = lazy(() => import('./ChapterBlock').then((m) => ({ default: m.ChapterBlock })))
 
 /** 章节外壳:章标题先落地,正文位上放骨架、失败提示或真正的 ChapterBlock,三者同形。 */

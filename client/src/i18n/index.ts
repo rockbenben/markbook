@@ -33,7 +33,7 @@ export const LOCALE_TAG: Record<Lang, string> = {
 /**
  * 品牌锁定是否显示中文字标「文集」。
  *
- * 英文界面下这两个字对读者没有信息量，却占着 16px/600 的主标位置，
+ * 英文界面下这两个字对读者没有信息量，却占着 19px/600 的主标位置，
  * 把读得懂的 MarkBook 挤成灰色小字。去掉的只是**重复的文字字标**——
  * 标志图形 BrandMark 内部本就刻着「文」「集」二字，品牌识别不受影响。
  */
@@ -56,7 +56,7 @@ const LANG_KEY = "cv-lang";
  */
 // zho 是 ISO 639-3/639-2T 的写法，少数平台会发它；漏了会让中文用户拿到英文界面。
 const CHINESE = new Set(["zh", "zho", "cmn", "yue", "nan", "hak", "wuu", "hsn", "gan", "czh", "cjy"]);
-/** 繁体地区。cht 是旧版 Windows/IE 的写法，仍会出现在老机器上。 */
+/** 繁体地区。旧版 Windows/IE 的 `cht` 写法不在此集合，detectLang 里按脚本段另行判断。 */
 const HANT_REGION = new Set(["tw", "hk", "mo"]);
 /** 简体地区。有它才能让「粤语默认繁体」在 yue-CN 这种明确写了大陆的标签上让步。 */
 const HANS_REGION = new Set(["cn", "sg", "my"]);

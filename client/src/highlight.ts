@@ -52,7 +52,7 @@ function locate(nodes: { node: Text; start: number }[], offset: number): { node:
 }
 
 /**
- * 在 container 内高亮 query 的所有命中,并把首个命中滚入视口(居中)。返回命中数。
+ * 在 container 内高亮 query 的所有命中,并把首个命中滚入视口(置于视口顶部)。返回命中数。
  * 依赖 CSS Custom Highlight API(`CSS.highlights` + `Highlight`);不支持时返回 0 且不做任何事。
  *
  * focusEl 给定时,滚动定位到「该元素内」的首个命中(而非全局首个)——从搜索结果跳转到某章后,
@@ -94,7 +94,7 @@ export function highlightInContainer(container: HTMLElement, query: string, focu
   // 用 'start'(命中滚到视口顶)而不是 'center':浏览器/编辑器的查找惯例就是把命中放到
   // 视口顶部;更要紧的是「当前章」按章标题的位置判定(标题落在视口上沿之上 80px 内
   // 的那一章),居中会把章标题停在视口上半部分,滚动侦测便把当前章判成上一章 ——
-  // 搜索跳转后右下角的编辑/书签就落在上一章,用户改的是别的文件。
+  // 搜索跳转后底部状态栏的编辑/书签就落在上一章,用户改的是别的文件。
   // 滚到顶部则章标题落到视口之外,判定与跳转目标一致。
   target.startContainer.parentElement?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   return domRanges.length

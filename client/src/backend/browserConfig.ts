@@ -1,6 +1,7 @@
-// 静态(浏览器)模式下的配置:全部存 localStorage(无服务端 config.json)。
-// root 此处记录所选目录的显示名(实际目录句柄持久化在 IndexedDB,见 fs 适配层);
-// sortMode / titleSource 与服务端语义一致。
+// 浏览器本地配置(两端共用):静态模式全部配置存这里(无服务端 config.json);
+// 服务端模式只记本浏览器上次的 root / 排序 / 标题来源与最近来源(服务端不落盘)。
+// root 在静态模式是来源显示名(目录名 / 文件名 / 示例名),服务端模式是真实路径;
+// 句柄与上传快照持久化在 IndexedDB(见 idbHandle.ts)。sortMode / titleSource 两端语义一致。
 import type { AppConfig } from '../../../shared/types'
 
 const KEY = 'cv-browser-config'

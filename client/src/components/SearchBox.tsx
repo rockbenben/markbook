@@ -8,7 +8,7 @@ import { useStore } from '../store'
 import { fmt, LOCALE_TAG } from '../i18n'
 import type { SearchHit } from '../../../shared/types'
 
-export function SearchBox({ compact }: { compact?: boolean }) {
+export function SearchBox() {
   const t = useStore((s) => s.t)
   const lang = useStore((s) => s.lang)
   const [q, setQ] = useState('')
@@ -23,8 +23,25 @@ export function SearchBox({ compact }: { compact?: boolean }) {
    * `.ref`,React 19 下那是个弃用警告(控制台会冒一条与本项目无关的红字)。
    */
   const inputElRef = useRef<HTMLInputElement | null>(null)
+  const searchRef = useRef<HTMLDivElement>(null)
+  const [shortcut, setShortcut] = useState('Ctrl K')
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  useEffect(() => {
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+    if (mac) setShortcut('⌘ K')
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(mac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return
+      if (event.target instanceof Element && event.target.closest('[role="dialog"], .cm-editor')) return
+      const input = searchRef.current?.querySelector('input')
+      if (!input) return
+      event.preventDefault()
+      input.focus()
+      input.select()
+    }
+    window.addEventListener('keydown', focusSearch)
+    return () => window.removeEventListener('keydown', focusSearch)
+  }, [])
 
   function toOption(h: SearchHit) {
     return {
@@ -108,22 +125,25 @@ export function SearchBox({ compact }: { compact?: boolean }) {
   }
 
   return (
-    <AutoComplete
-      value={q}
-      options={options}
-      onSearch={run}
-      onSelect={onSelect}
-      // 工具栏换行时可收缩,避免把其它控件挤出可视区;窄屏下退到最小宽度后随行换行。
-      style={{ flex: '1 1 200px', minWidth: compact ? 104 : 120, maxWidth: 320 }}
-    >
-      {/* 与目录过滤框成套：可一键清空、有可及名（placeholder 不算 label，读屏只念得出「编辑组合框」）。 */}
-      <Input
-        prefix={<SearchOutlined />}
-        placeholder={t.searchFullText}
-        allowClear
-        aria-label={t.searchFullText}
-        onFocus={(e) => { inputElRef.current = e.target as HTMLInputElement }}
-      />
-    </AutoComplete>
+    <div ref={searchRef} className="mb-toolbar-search">
+      <AutoComplete
+        value={q}
+        options={options}
+        onSearch={run}
+        onSelect={onSelect}
+        popupMatchSelectWidth={false}
+        styles={{ popup: { root: { width: 'min(460px, calc(100vw - 24px))' } } }}
+      >
+        <Input
+          prefix={<SearchOutlined />}
+          suffix={q ? undefined : <kbd aria-hidden>{shortcut}</kbd>}
+          placeholder={t.searchFullText}
+          allowClear
+          aria-label={t.searchFullText}
+          aria-keyshortcuts={shortcut === 'Ctrl K' ? 'Control+K' : 'Meta+K'}
+          onFocus={(e) => { inputElRef.current = e.target as HTMLInputElement }}
+        />
+      </AutoComplete>
+    </div>
   )
 }
