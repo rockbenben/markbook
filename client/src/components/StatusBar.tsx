@@ -71,7 +71,7 @@ export function StatusBar() {
         {/* 静态版没有 WebSocket(浏览器后端的订阅是合成的),不显示连接指示:否则初始
             connecting 态会闪一条无意义的「连接已断开」。 */}
         {api.mode !== 'browser' && wsStatus !== 'open' ? (
-          <Tooltip title={t.wsDisconnected}><span aria-label={t.wsDisconnected}><Badge status="warning" /></span></Tooltip>
+          <Tooltip title={t.wsDisconnected}><span role="status" aria-label={t.wsDisconnected}><Badge status="warning" /></span></Tooltip>
         ) : null}
         <div className="mb-reading-actions">
           <Tooltip title={bookmarkLabel}>

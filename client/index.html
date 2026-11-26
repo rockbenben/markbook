@@ -3,6 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- 浏览器原生 UI(滚动条、表单控件、选区、首帧画布)的明暗由 color-scheme 决定。
+         这里是脚本跑起来之前的兜底值;下面的首帧脚本会按已保存的偏好改写。 -->
+    <meta name="color-scheme" content="light" />
+    <!-- 首帧脚本:必须在 <body> 之前跑完,才能保证第一次绘制就是已保存的明暗与纸张;
+         否则深色用户每次刷新都会先看到一帧白底。React 挂载后由 App.tsx 的同一条规则
+         接管(PAPER_THEME)。改 App.tsx 里「背景 → 明暗」的映射时,必须同步改这里。 -->
+    <script>
+      try {
+        var prefs = JSON.parse(localStorage.getItem('cv-prefs') || '{}')
+        var reading = JSON.parse(localStorage.getItem('cv-reading') || '{}')
+        var paper = reading.paper || 'default'
+        var dark = paper === 'night' || (paper === 'default' && prefs.theme === 'dark')
+        var scheme = dark ? 'dark' : 'light'
+        document.documentElement.dataset.theme = scheme
+        document.documentElement.dataset.paper = paper
+        document.querySelector('meta[name="color-scheme"]').setAttribute('content', scheme)
+      } catch (e) { /* 存储被禁用或内容损坏:保留默认浅色,交给 React */ }
+    </script>
     <meta name="theme-color" content="#2c5a80" />
     <meta name="description" content="散落文本，聚合成书。把一文件夹 .md / .txt 或一个大文件，读成一本连续、可导航、可搜索、可导出的书。纯本地、零上传。" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />

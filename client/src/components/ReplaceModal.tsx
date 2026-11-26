@@ -79,12 +79,14 @@ export function ReplaceModal() {
       >
         <Space direction="vertical" style={{ width: '100%' }} size="middle">
           <Input
+            aria-label={t.findLabel}
             placeholder={t.findLabel}
             value={find}
             onChange={(e) => { setFind(e.target.value); setPreview(null) }}
             allowClear
           />
           <Input
+            aria-label={t.replaceLabel}
             placeholder={t.replaceLabel}
             value={replace}
             onChange={(e) => { setReplace(e.target.value); setPreview(null) }}

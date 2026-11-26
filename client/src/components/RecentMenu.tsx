@@ -80,7 +80,16 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
         >
           <List.Item.Meta
             avatar={r.kind === 'file' ? <FileTextOutlined /> : <FolderOutlined />}
-            title={<span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>}
+            // 整行 onClick 只有鼠标能到;名字包一层真按钮,键盘与读屏才有「打开这个来源」的入口。
+            title={(
+              <button
+                type="button"
+                className="mb-recent-title"
+                onClick={(e) => { e.stopPropagation(); void openRecent(r) }}
+              >
+                {r.name}
+              </button>
+            )}
             description={i === 0 ? <Tag color="success" style={{ marginInlineEnd: 0 }}>{t.current}</Tag> : undefined}
           />
         </List.Item>

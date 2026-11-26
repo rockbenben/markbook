@@ -248,6 +248,7 @@ export function TocPanel({ chapters, activeId, onJump, hideTitle }: Props) {
       >
         <Input
           autoFocus
+          aria-label={t.chapterTitle}
           placeholder={t.chapterTitle}
           value={createTitle}
           onChange={(e) => setCreateTitle(e.target.value)}
@@ -267,6 +268,7 @@ export function TocPanel({ chapters, activeId, onJump, hideTitle }: Props) {
       >
         <Input
           autoFocus
+          aria-label={t.newTitle}
           placeholder={t.newTitle}
           value={renameTitle}
           onChange={(e) => setRenameTitle(e.target.value)}

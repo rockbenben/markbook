@@ -5,6 +5,7 @@ import GithubSlugger from 'github-slugger'
 import { useStore } from '../store'
 import { api } from '../api'
 import { clearHighlight, scheduleHighlight } from '../highlight'
+import { scrollBehavior } from '../motion'
 import { cleanBody, extractHeadings } from '../../../core/render'
 import { BrandMark } from './BrandMark'
 import { ChapterItem } from './ChapterItem'
@@ -246,14 +247,17 @@ export function AggregatedView({ restoring = false }: { restoring?: boolean }) {
   const jumpToHeading = (slug: string) => {
     const section = scrollerEl?.querySelector(`[data-chapter-id="${activeId}"]`)
     const el = section?.querySelector(`#${CSS.escape(slug)}`)
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // 平滑滚动跟随「减少动态效果」偏好(见 motion.ts)。
+    el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
   }
 
   // 加载中(首次拉取尚未完成,或正在恢复上次的本地书库):居中 Spin,沿用阅读样式容器以保留纸张/夜间背景。
   if (!loaded || restoring) {
     return (
       <Flex className="main" style={readingStyle} align="center" justify="center">
-        <Spin description={restoring ? t.localRestoring : t.loading} size="large"><div style={{ padding: 24 }} /></Spin>
+        {/* 不要给 Spin 塞占位子元素:嵌套模式下 description 会绝对定位在占位框里,
+            占位框只有 48px 宽,CJK 描述会被压成一字一行。纯 Spin 让文字走正常流。 */}
+        <Spin description={restoring ? t.localRestoring : t.loading} size="large" />
       </Flex>
     )
   }

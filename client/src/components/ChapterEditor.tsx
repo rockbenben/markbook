@@ -284,7 +284,9 @@ export function ChapterEditor({ chapter }: { chapter: Chapter }) {
           <span style={{ whiteSpace: 'nowrap' }}>{t.autoSave}</span>
         </Space>
         <Button onClick={guardedClose}>{t.close}</Button>
-        {statusText ? <span className="chapter-editor-status">{statusText}</span> : null}
+        {/* role="status" 常驻 DOM:live region 要在内容变化之前就存在,读屏才会念出
+            「保存中 / 已保存 / 未保存」这些异步状态。 */}
+        <span className="chapter-editor-status" role="status">{statusText}</span>
       </div>
       {status === 'conflict' ? (
         <Alert

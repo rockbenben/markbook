@@ -23,7 +23,7 @@ export function SearchBox() {
    * `.ref`,React 19 下那是个弃用警告(控制台会冒一条与本项目无关的红字)。
    */
   const inputElRef = useRef<HTMLInputElement | null>(null)
-  const searchRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLElement | null>(null)
   const [shortcut, setShortcut] = useState('Ctrl K')
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
@@ -125,7 +125,8 @@ export function SearchBox() {
   }
 
   return (
-    <div ref={searchRef} className="mb-toolbar-search">
+    // <search> 是搜索地标:读屏可以直接跳到它,而 div 不会。
+    <search ref={searchRef} className="mb-toolbar-search">
       <AutoComplete
         value={q}
         options={options}
@@ -144,6 +145,6 @@ export function SearchBox() {
           onFocus={(e) => { inputElRef.current = e.target as HTMLInputElement }}
         />
       </AutoComplete>
-    </div>
+    </search>
   )
 }

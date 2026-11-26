@@ -50,6 +50,7 @@ function ReadingControls() {
     <Space direction="vertical" size="middle" style={{ width: 280 }}>
       <Row label={fmt(t.fontSizeLabel, { size: reading.fontSize })}>
         <Slider
+          ariaLabelForHandle={t.fontSize}
           min={14}
           max={24}
           value={reading.fontSize}
@@ -58,6 +59,7 @@ function ReadingControls() {
       </Row>
       <Row label={fmt(t.lineHeightLabel, { value: reading.lineHeight.toFixed(1) })}>
         <Slider
+          ariaLabelForHandle={t.lineHeight}
           min={1.4}
           max={2.4}
           step={0.1}
@@ -67,6 +69,7 @@ function ReadingControls() {
       </Row>
       <Row label={t.fontFamily}>
         <Segmented<FontFamilyPref>
+          aria-label={t.fontFamily}
           block
           options={FONT_OPTIONS.map((o) => ({ ...o, label: t[o.label] }))}
           value={reading.fontFamily}
@@ -75,6 +78,7 @@ function ReadingControls() {
       </Row>
       <Row label={t.pageWidth}>
         <Segmented<number>
+          aria-label={t.pageWidth}
           block
           options={WIDTH_OPTIONS.map((o) => ({ ...o, label: t[o.label] }))}
           value={reading.maxWidth}
@@ -85,6 +89,7 @@ function ReadingControls() {
           而不是只挂在那个禁用按钮的 tooltip 里 —— 用户先撞见的是「按钮为什么是灰的」。 */}
       <Row label={t.paper} hint={reading.paper !== 'default' ? t.themeLockedHint : undefined}>
         <Segmented<PaperPref>
+          aria-label={t.paper}
           block
           options={PAPER_OPTIONS.map((o) => ({ ...o, label: t[o.label] }))}
           value={reading.paper}
@@ -92,7 +97,7 @@ function ReadingControls() {
         />
       </Row>
       <Row label={t.indent} inline>
-        <Switch checked={reading.indent} onChange={(indent) => setReading({ indent })} />
+        <Switch aria-label={t.indent} checked={reading.indent} onChange={(indent) => setReading({ indent })} />
       </Row>
     </Space>
   )

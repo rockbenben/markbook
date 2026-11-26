@@ -15,6 +15,7 @@ export const zhTW: UIStrings = {
   prevChapter: "上一章",
   nextChapter: "下一章",
   search: "搜尋",
+  skipToContent: "跳到正文",
 
   viewRender: "排版",
   viewSource: "原文",

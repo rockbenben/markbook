@@ -120,6 +120,7 @@ export function ExportModal() {
             <Typography.Text strong>{t.exportFormat}</Typography.Text>
             <div style={{ marginTop: 8 }}>
               <Segmented<Format>
+                aria-label={t.exportFormat}
                 options={formatOptions}
                 value={format}
                 onChange={(v) => setFormat(v)}
@@ -135,6 +136,7 @@ export function ExportModal() {
             <Typography.Text strong>{t.exportScope}</Typography.Text>
             <div style={{ marginTop: 8 }}>
               <Select
+                aria-label={t.exportScope}
                 style={{ width: '100%' }}
                 value={scope}
                 onChange={(v) => setScope(v)}

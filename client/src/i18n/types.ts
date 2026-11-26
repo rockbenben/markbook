@@ -17,6 +17,8 @@ export interface UIStrings {
   prevChapter: string;
   nextChapter: string;
   search: string;
+  /* 无障碍:跳过页头的重复导航,直接进入正文 */
+  skipToContent: string;
 
   /* 顶栏 · 显示 */
   viewRender: string;

@@ -3,29 +3,45 @@
    磁青(书衣靛蓝)为主色、宣纸与墨为纸面、朱砂(藏书印)为唯一强调红,
    订线(缝线纹样)作为贯穿章节分隔 / 目录书脊 / logo 的签名元素。 */
 :root {
+  /* 原生 UI(滚动条 / 表单控件 / 选区)跟随声明主题,而不是系统偏好:
+     应用允许手动切明暗,跟着系统走会在暗色系统 + 亮色界面时对不上。 */
+  color-scheme: light;
   --bg: #ffffff; --fg: #1a1a1a; --muted: #5c5c5c; --border: #e2e2e2;
   --accent: #2c5a80; --panel: #f7f7f7; --active: #e7eef5;
   --mb-seal: #be3b2a;          /* 朱砂:书签(藏书印)专用,不作他用 */
   --mb-scroll-shadow: rgba(0, 0, 0, 0.22);   /* 横向溢出代码块的边缘提示影 */
   --mb-display: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, Georgia, serif;
-  --scrollbar-thumb: rgba(0, 0, 0, 0.22); --scrollbar-thumb-hover: rgba(0, 0, 0, 0.38);
+  /* thumb 对轨道/纸面的对比度按 WCAG 非文本 3:1 取值(0.45 黑 / 0.42 白);再淡就只剩装饰。 */
+  --scrollbar-thumb: rgba(0, 0, 0, 0.45); --scrollbar-thumb-hover: rgba(0, 0, 0, 0.62);
 }
 [data-theme='dark'] {
+  color-scheme: dark;
   --bg: #1e1e1e; --fg: #e6e6e6; --muted: #999; --border: #333;
   --accent: #8fb6db; --panel: #252526; --active: #2d3a4d;
   --mb-seal: #d96a50;
   --mb-scroll-shadow: rgba(0, 0, 0, 0.6);
-  --scrollbar-thumb: rgba(255, 255, 255, 0.22); --scrollbar-thumb-hover: rgba(255, 255, 255, 0.42);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.42); --scrollbar-thumb-hover: rgba(255, 255, 255, 0.6);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
 
-/* 滚动条跟随主题 */
+/* 选区跟随主题:浏览器默认的蓝在宣纸 / 夜间底色上都跳色。
+   两档都按 4.5:1 以上选色,选中文字仍读得清。 */
+::selection { background: var(--accent); color: #fff; }
+[data-theme='dark'] ::selection { background: #8fb6db; color: #10151b; }
+
+/* 滚动条跟随主题。
+   注意:标准属性 scrollbar-color 一旦生效,同一元素上的 ::-webkit-scrollbar 会被禁用,
+   所以老 WebKit(Safari < 26、Chromium < 121)的兜底必须放在 @supports not 里;
+   并且要先把它那里的 scrollbar-width 复位成 auto —— thin 同样会让伪元素失效。 */
 * { scrollbar-color: var(--scrollbar-thumb) transparent; scrollbar-width: thin; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); background-clip: content-box; }
+@supports not (scrollbar-color: auto) {
+  * { scrollbar-width: auto; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); background-clip: content-box; }
+}
 
 /* 内容区:Virtuoso 自身是滚动容器;阅读样式变量在此元素上,向 .chapter 级联。
    背景/前景已由 antd 全局主题提供,这里只管字号/行距/字体/页宽。 */
@@ -158,11 +174,14 @@ body { margin: 0; }
   list-style: none; margin: 0; padding: 6px 8px; overflow-y: auto;
 }
 .chapter-outline-list li { margin: 2px 0; }
-.chapter-outline-list a {
-  display: block; color: var(--fg); text-decoration: none; cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6;
+/* 条目是 <button> 而非无 href 的 <a>:后者没有链接角色、也不进 Tab 顺序,键盘根本到不了。
+   样式按「看起来像链接」写,语义仍是按钮(点了在本页跳锚点,不导航)。 */
+.chapter-outline-list :is(a, button) {
+  display: block; width: 100%; padding: 0; border: 0; background: none;
+  color: var(--fg); font: inherit; text-align: start; text-decoration: none;
+  cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6;
 }
-.chapter-outline-list a:hover { color: var(--accent); }
+.chapter-outline-list :is(a, button):hover { color: var(--accent); }
 @media (max-width: 1100px) { .chapter-outline { display: none; } }
 /* 面板展开时让出轨道:它钉在视口右缘,而正文列按上限居中,两者在面板显示的视口宽度内必然重叠。
    断点与上面 .chapter-outline 的隐藏断点互补,宽度也以它的定义为准,这里不复述数字。 */
@@ -175,7 +194,8 @@ body { margin: 0; }
    读者不知道右边还有内容。这里用 CSS 滚动阴影:两侧渐隐只在真有内容被藏住时出现。 */
 .chapter pre {
   padding: 12px 14px; border-radius: 6px;
-  overflow-x: auto; text-indent: 0; line-height: 1.5;
+  /* 横向滚到尽头时别把滚动链交给页面:触控板双指一推容易触发浏览器「后退」手势。 */
+  overflow-x: auto; overscroll-behavior-x: contain; text-indent: 0; line-height: 1.5;
   background:
     linear-gradient(90deg, var(--panel) 30%, transparent) left center / 32px 100%,
     linear-gradient(-90deg, var(--panel) 30%, transparent) right center / 32px 100%,
@@ -516,9 +536,33 @@ pre.raw { white-space: pre-wrap; font-family: ui-monospace, monospace; backgroun
 .mb-source-recent ul { list-style: none; padding: 0; margin: 0; max-height: 175px; overflow: auto; }
 .mb-source-recent li { display: flex; align-items: center; gap: 8px; }
 .mb-recent-link { flex-direction: row; align-items: center; gap: 8px; }
+/* 「最近打开」条目名:整行点击之外还得有一条键盘可达的路径,故包一层真按钮。 */
+.mb-recent-title {
+  display: block; width: 100%; padding: 0; border: 0; background: none;
+  color: var(--mb-ink); font: inherit; text-align: start; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mb-recent-title:hover { color: var(--accent); }
 .mb-recent-link span:last-child { min-width: 0; }
 .mb-trust { display: flex; align-items: center; gap: 7px; color: var(--mb-quiet); font-size: 12px; }
 .mb-trust .anticon { color: var(--accent); }
+
+/* 跳到正文:页头有一排控件,键盘/读屏用户每次进站都得先走过它们。
+   平时移出视口,聚焦时才现身(不能 display:none,否则不进 Tab 顺序)。 */
+.mb-skip {
+  position: fixed;
+  z-index: 1000;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--mb-sheet);
+  color: var(--mb-ink);
+  font-size: 13px;
+  transform: translateY(-200%);
+}
+.mb-skip:focus-visible { transform: none; }
 
 .mb-shell :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 1090px) {

@@ -123,6 +123,7 @@ export function TidyModal() {
       >
         <Space direction="vertical" style={{ width: '100%' }} size="middle">
           <Checkbox.Group
+            aria-label={t.tidyTooltip}
             value={checked}
             onChange={(v) => setOpts(Object.fromEntries((v as (keyof TidyOptions)[]).map((k) => [k, true])))}
           >
@@ -150,7 +151,14 @@ export function TidyModal() {
                     </li>
                   ))}
                 </ul>
-                <pre className="raw" style={{ maxHeight: 220, overflow: 'auto', marginTop: 6 }}>
+                {/* 会滚动的预览要能用键盘滚:pre 默认可聚焦不了,补 tabindex 与可读的名字。 */}
+                <pre
+                  className="raw"
+                  role="region"
+                  aria-label={t.tidyPreviewTitle}
+                  tabIndex={0}
+                  style={{ maxHeight: 220, overflow: 'auto', marginTop: 6 }}
+                >
                   {after.length > PREVIEW_CAP ? after.slice(0, PREVIEW_CAP) + '…' : after}
                 </pre>
                 {after.length > PREVIEW_CAP ? (

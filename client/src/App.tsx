@@ -7,6 +7,7 @@ import { FullscreenExitOutlined } from '@ant-design/icons'
 import { useStore } from './store'
 import { api } from './api'
 import { useChapterNav } from './useChapterNav'
+import { scrollBehavior } from './motion'
 import { fmt, LOCALE_TAG, type Lang } from './i18n'
 import { Toolbar } from './components/Toolbar'
 import { TocPanel } from './components/TocPanel'
@@ -17,6 +18,19 @@ import { StatusBar } from './components/StatusBar'
 const ChapterEditor = lazy(() => import('./components/ChapterEditor').then((m) => ({ default: m.ChapterEditor })))
 
 const { Header, Sider, Content, Footer } = Layout
+
+/**
+ * 把焦点交给阅读滚动容器。抽屉关闭、跳过导航都走这里:
+ * 焦点若留在已卸载的节点上,下一次 Tab 会从文档开头重来。
+ * Virtuoso 的滚动容器自带 tabindex;空库时 .main 是普通 div,临时补一个 -1
+ * (只可编程聚焦,不进 Tab 顺序)。
+ */
+function focusReader() {
+  const main = document.querySelector<HTMLElement>('.main')
+  if (!main) return
+  if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
+  main.focus()
+}
 
 // 界面语言 → antd 内置文案包。繁体用 zh_TW(港澳台共用,词汇按台湾)。
 const ANTD_LOCALE = { zh: zhCN, 'zh-TW': zhTW, en: enUS } satisfies Record<Lang, typeof enUS>
@@ -29,6 +43,8 @@ export const BRAND_TOKEN = { colorPrimary: '#2c5a80', colorInfo: '#2c5a80', colo
 export const BRAND_TOKEN_DARK = { colorPrimary: '#8fb6db', colorInfo: '#8fb6db', colorLink: '#8fb6db', colorTextDescription: 'rgba(255, 255, 255, 0.5)' }
 
 // 「背景」预设 → antd 主题 token,覆盖全套背景色(Layout/容器/浮层)与文字色,作用于整个应用。
+// 注意:client/index.html 的首帧脚本按同一条「背景 → 明暗」规则先写过一次 data-theme,
+// 这里改映射时要同步改那边,否则刷新瞬间的底色会与挂载后不一致。
 export const PAPER_THEME: Record<string, { token: Record<string, string>; dark: boolean }> = {
   default: { token: {}, dark: false },
   sepia: {
@@ -138,7 +154,7 @@ export default function App() {
           if (!scroller) return
           e.preventDefault()
           const amount = Math.round(scroller.clientHeight * 0.9) * (e.shiftKey ? -1 : 1)
-          scroller.scrollBy({ top: amount, behavior: 'smooth' })
+          scroller.scrollBy({ top: amount, behavior: scrollBehavior() })
           return
         }
         default:
@@ -203,15 +219,15 @@ export default function App() {
   // 焦点目标是阅读滚动容器(.main),临时赋 tabindex=-1 使其可编程聚焦。
   const wasEditing = useRef(false)
   useEffect(() => {
-    if (wasEditing.current && !editingId) {
-      const main = document.querySelector<HTMLElement>('.main')
-      if (main) {
-        if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
-        main.focus()
-      }
-    }
+    if (wasEditing.current && !editingId) focusReader()
     wasEditing.current = !!editingId
   }, [editingId])
+
+  // SPA 标题:多标签阅读时,浏览器标签页 / 读屏的窗口列表得能分辨这是哪一章。
+  const activeTitle = chapters.find((c) => c.id === activeId)?.title ?? null
+  useEffect(() => {
+    document.title = activeTitle ? `${activeTitle} · ${t.appName}` : t.appName
+  }, [activeTitle, t.appName])
 
   // 窄屏目录是抽屉:选中章节后关掉,把正文让回来。桌面侧栏保持常驻。
   const jumpFromToc = (id: string) => {
@@ -234,6 +250,9 @@ export default function App() {
     >
       <AntdApp component={false}>
         <Layout className="mb-shell">
+          <a className="mb-skip" href="#mb-main" onClick={(e) => { e.preventDefault(); focusReader() }}>
+            {t.skipToContent}
+          </a>
           {!immersive ? (
             <Header className="mb-header" inert={restoring}>
               <Toolbar tocCollapsed={tocCollapsed} onToggleToc={() => setTocCollapsed((v) => !v)} />
@@ -267,7 +286,7 @@ export default function App() {
               )
             ) : null}
             <Layout className="mb-reader">
-              <Content className="mb-reader-content">
+              <Content className="mb-reader-content" id="mb-main">
                 <AggregatedView restoring={restoring} />
                 <Drawer
                   open={!!editingId}
@@ -280,7 +299,11 @@ export default function App() {
                   destroyOnHidden
                 >
                   {editingChapter ? (
-                    <Suspense fallback={<Spin description={t.loadingEditor} size="large"><div style={{ padding: 48 }} /></Spin>}>
+                    <Suspense fallback={
+                      <div style={{ display: 'grid', placeItems: 'center', height: '100%' }}>
+                        <Spin description={t.loadingEditor} size="large" />
+                      </div>
+                    }>
                       <ChapterEditor chapter={editingChapter} />
                     </Suspense>
                   ) : null}

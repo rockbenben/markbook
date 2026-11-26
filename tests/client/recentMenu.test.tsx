@@ -33,12 +33,14 @@ describe('RecentMenu(顶栏最近打开)', () => {
     expect(screen.getByText('当前')).toBeTruthy() // MRU 首项标记
   })
 
-  it('点击条目调用 openRecent', async () => {
+  it('点击条目调用 openRecent(条目本身是键盘可达的按钮)', async () => {
     vi.spyOn(reqApi, 'listRecents').mockResolvedValue([{ id: 3, name: '某库', kind: 'directory' }])
     const open = vi.spyOn(reqApi, 'openRecent').mockResolvedValue(true)
     render(<RecentMenu />)
     fireEvent.click(screen.getByLabelText('最近打开'))
-    fireEvent.click(await screen.findByText('某库'))
+    // 整行 onClick 只有鼠标到得了;名字必须是按钮,键盘/读屏才有入口。
+    const item = await screen.findByRole('button', { name: '某库' })
+    fireEvent.click(item)
     await waitFor(() => expect(open).toHaveBeenCalledWith(3))
   })
 

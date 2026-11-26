@@ -29,7 +29,10 @@ function ChapterImg({ src, alt, chapterPath }: { src?: string; alt?: string; cha
     }).catch(() => {})
     return () => { revoked = true; if (obj && obj.startsWith('blob:')) URL.revokeObjectURL(obj) }
   }, [src, chapterPath])
-  return <img src={resolved} alt={alt ?? ''} />
+  // 章节正文里的插图几乎都在首屏之外(虚拟列表只挂载视口附近,但一章可以很长),
+  // 交给原生懒加载,别和首屏的正文抢带宽。decoding="async" 让解码离开主线程。
+  // 不设 width/height:本地图片尺寸要读文件才知道,这里拿不到,不能编造。
+  return <img src={resolved} alt={alt ?? ''} loading="lazy" decoding="async" />
 }
 
 const REMARK_PLUGINS = [remarkGfm]

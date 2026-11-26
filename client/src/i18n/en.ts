@@ -9,6 +9,7 @@ export const en: UIStrings = {
   prevChapter: "Previous chapter",
   nextChapter: "Next chapter",
   search: "Search",
+  skipToContent: "Skip to content",
 
   viewRender: "Rendered",
   viewSource: "Source",

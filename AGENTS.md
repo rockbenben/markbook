@@ -75,6 +75,7 @@ npx tsc -p tsconfig.server.json --noEmit # 服务端 + core + shared
 - **样式**:类名以 `mb-*` 为主(还有较早的 `chapter-*` 与「更多」菜单的 `cv-*`);主题靠 `[data-theme]` / `[data-paper]`
   切换,配色优先走 `--mb-*` CSS 变量与 antd token(`App.tsx` 的 `BRAND_TOKEN` / `PAPER_THEME`),不要新起一套硬编码色值。
 - **可访问性**:纯图标按钮必须有 `aria-label`;`aria-expanded` 标展开态;编辑器关闭后焦点要回到阅读区。
+  页内跳转(如章内大纲)用 `<button>`,不要用无 `href` 的 `<a>` —— 后者没有链接角色、也不进 Tab 顺序。
 - **测试**:client project 在 `test-setup.ts` 把界面语言钉死为中文,断言按中文文案写;换语言要先 `resetLangCache()`。
   修 bug 尽量补一个会红的回归用例(现有测试大多这么来的)。
 - **提交信息**:Conventional Commits(`feat(editor): …` / `fix(recent): …` / `docs(usage): …` / `chore(static): …`),描述用英文短句,与现有历史一致。
@@ -91,6 +92,9 @@ npx tsc -p tsconfig.server.json --noEmit # 服务端 + core + shared
    反过来,**打磨稿 `design-preview/` 只能留在仓库根**(dev 插件挂载),绝不能放进 `client/public`,否则会被构建发布出去。
 7. **PWA 只在 `build:static` 挂载**,service worker 是 `autoUpdate`;入口 html / `sw.js` / `registerSW.js` / manifest 必须 `max-age=0` 才能可靠更新。
 8. **`dist/`、`node_modules/`、`.claude/`、`design-preview/`、`.qoder*` 已在 .gitignore**,不要提交产物或本地草稿。
+9. **首帧主题**:`client/index.html` 的 head 内联脚本会先按 `cv-prefs.theme` + `cv-reading.paper` 写
+   `data-theme` / `data-paper`(否则深色用户刷新会白闪)。改 `App.tsx` 里 `PAPER_THEME` 的
+   「背景 → 明暗」映射时必须同步改它,否则首帧与挂载后的底色会不一致。
 
 ## 提交前验证
 

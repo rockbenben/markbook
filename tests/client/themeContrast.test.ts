@@ -49,6 +49,14 @@ describe('主题 token 的对比度地板', () => {
       expect(ratio(s.desc, s.bg), s.name).toBeGreaterThanOrEqual(4.5)
     })
   }
+  it('滚动条 thumb 对所在纸面达到非文本 3:1', () => {
+    // 两处定义:浅色(:root)与暗色([data-theme='dark'])。thumb 是半透明黑/白,按合成后的颜色算。
+    const thumbs = [...css.matchAll(/--scrollbar-thumb:\s*([^;]+);/g)].map((m) => m[1].trim())
+    expect(thumbs, '找不到滚动条 thumb 色').toHaveLength(2)
+    expect(ratio(thumbs[0], '#ffffff'), '浅色').toBeGreaterThanOrEqual(3)
+    expect(ratio(thumbs[1], '#1e1e1e'), '暗色').toBeGreaterThanOrEqual(3)
+  })
+
   it('品牌磁青作为链接/章标题色,在四种纸面上都过 AA', () => {
     for (const bg of ['#ffffff', '#f5f5f5', '#ebe1c9', '#e3dac6', '#f6efdd', '#efe9dc']) {
       expect(ratio(BRAND_TOKEN.colorLink, bg), bg).toBeGreaterThanOrEqual(4.5)
