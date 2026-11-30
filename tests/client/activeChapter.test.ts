@@ -55,17 +55,21 @@ it('恢复书库完成后，无需滚动事件就同步正文和当前章', asyn
   })
   localStorage.setItem(key, 'c')
   useStore.setState({
-    chapters: IDS.map(id => ({ id, path: id + '.txt', title: id, ext: 'txt', volume: null, mtime: 0, wordCount: 0 })),
+    chapters: [],
     activeChapterId: null,
     loaded: true,
   })
-  const view = render(createElement(AggregatedView, { restoring: true }))
+  const view = render(createElement(AggregatedView))
   try {
     await act(async () => {})
     expect(config).toHaveBeenCalled()
     expect(observeList).not.toHaveBeenCalled()
     expect(useStore.getState().activeChapterId).toBeNull()
-    view.rerender(createElement(AggregatedView, { restoring: false }))
+    act(() => {
+      useStore.getState().setChapters(IDS.map(id => ({
+        id, path: id + '.txt', title: id, ext: 'txt', volume: null, mtime: 0, wordCount: 0,
+      })))
+    })
     expect(observeList).toHaveBeenNthCalledWith(1, 2)
     expect(useStore.getState().activeChapterId).toBe('c')
   } finally {

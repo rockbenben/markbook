@@ -45,7 +45,6 @@ export const zh: UIStrings = {
   folderPreferencesHint: "点「应用」保存。排序和标题规则只用于文件夹书库；单个文件按原文顺序和标题分章。",
   localSelecting: "等待选择本地文件或文件夹…",
   localReading: "正在读取本地文件…",
-  localRestoring: "正在检查上次打开的本地书库…",
   localOpened: "已打开「{name}」，共 {count} 章",
   localOpenedReadOnly: "已以只读方式打开「{name}」，共 {count} 章",
   localCancelled: "已取消打开",

@@ -67,7 +67,7 @@ export function resolveActiveChapter(pinned: string | null, computed: string | n
   return pi >= 0 && ci === pi - 1 ? pinned : computed
 }
 
-export function AggregatedView({ restoring = false }: { restoring?: boolean }) {
+export function AggregatedView() {
   const t = useStore((s) => s.t)
   const chapters = useStore((s) => s.chapters)
   const loaded = useStore((s) => s.loaded)
@@ -141,16 +141,16 @@ export function AggregatedView({ restoring = false }: { restoring?: boolean }) {
   const posKeyRef = useRef(posKey)
   posKeyRef.current = posKey
 
-  // 让虚拟列表在真正挂载并测量后自行定位。恢复书库的加载界面期间没有可滚动的列表。
+  // 让虚拟列表在取得章节、挂载并测量后自行定位。
   const initialIndex = useMemo(() => {
-    if (restoring || chapterIds.length === 0) return 0
+    if (chapterIds.length === 0) return 0
     const saved = localStorage.getItem(posKey)
     return saved ? Math.max(0, chapterIds.indexOf(saved)) : 0
-  }, [chapterIds, posKey, restoring])
+  }, [chapterIds, posKey])
 
   const positionedBook = useRef<string | null>(null)
   useLayoutEffect(() => {
-    if (!loaded || restoring || chapterIds.length === 0) {
+    if (!loaded || chapterIds.length === 0) {
       positionedBook.current = null
       pinnedRef.current = null
       return
@@ -161,7 +161,7 @@ export function AggregatedView({ restoring = false }: { restoring?: boolean }) {
     const id = chapterIds[initialIndex]
     pinnedRef.current = id
     setActive(id)
-  }, [chapterIds, initialIndex, loaded, posKey, restoring, setActive])
+  }, [chapterIds, initialIndex, loaded, posKey, setActive])
 
   // App 的 TOC onJump 通过 window 事件桥接;这里转成 Virtuoso 的 scrollToIndex。
   useEffect(() => {
@@ -251,18 +251,18 @@ export function AggregatedView({ restoring = false }: { restoring?: boolean }) {
     el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
   }
 
-  // 加载中(首次拉取尚未完成,或正在恢复上次的本地书库):居中 Spin,沿用阅读样式容器以保留纸张/夜间背景。
-  if (!loaded || restoring) {
+  // 服务端首次拉取章节时显示加载提示。静态版可直接显示打开入口，书库在后台恢复。
+  if (!loaded && api.mode === 'server') {
     return (
       <Flex className="main" style={readingStyle} align="center" justify="center">
         {/* 不要给 Spin 塞占位子元素:嵌套模式下 description 会绝对定位在占位框里,
             占位框只有 48px 宽,CJK 描述会被压成一字一行。纯 Spin 让文字走正常流。 */}
-        <Spin description={restoring ? t.localRestoring : t.loading} size="large" />
+        <Spin description={t.loading} size="large" />
       </Flex>
     )
   }
 
-  // 已加载但确实为空:给出引导而非空白。
+  // 尚无章节时显示打开入口。
   if (chapters.length === 0) {
     return (
       <div className="main mb-start" style={readingStyle}>

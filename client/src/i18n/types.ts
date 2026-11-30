@@ -57,7 +57,6 @@ export interface UIStrings {
   folderPreferencesHint: string;
   localSelecting: string;
   localReading: string;
-  localRestoring: string;
   localOpened: string;
   localOpenedReadOnly: string;
   localCancelled: string;

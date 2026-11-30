@@ -51,7 +51,6 @@ export const zhTW: UIStrings = {
   folderPreferencesHint: "點「套用」儲存。排序和標題規則只用於資料夾書庫；單一檔案按原文順序和標題分章。",
   localSelecting: "等待選擇本機檔案或資料夾…",
   localReading: "正在讀取本機檔案…",
-  localRestoring: "正在檢查上次開啟的本機書庫…",
   localOpened: "已開啟「{name}」，共 {count} 章",
   localOpenedReadOnly: "已以唯讀方式開啟「{name}」，共 {count} 章",
   localCancelled: "已取消開啟",

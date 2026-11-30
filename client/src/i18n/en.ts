@@ -45,7 +45,6 @@ export const en: UIStrings = {
   folderPreferencesHint: "Select Apply to save. Order and title settings apply to folders. Single files follow their original headings and order.",
   localSelecting: "Waiting for you to choose a file or folder…",
   localReading: "Reading local files…",
-  localRestoring: "Checking for the last local library…",
   localOpened: "Opened {name}. Chapters: {count}.",
   localOpenedReadOnly: "Opened {name} in read-only mode. Chapters: {count}.",
   localCancelled: "Opening canceled",

@@ -52,7 +52,7 @@ export interface Backend {
   loadFiles?(files: File[]): Promise<AppConfig | null>
   /** 浏览器上传降级(只读):上传单个文件,按标题拆章。 */
   loadSingleFile?(file: File): Promise<AppConfig | null>
-  /** 浏览器模式:刷新后静默恢复最近一次来源(权限仍在时);成功返回 true。 */
+  /** 刷新后恢复最近一次来源;浏览器模式在后台尝试，手动选择优先。成功返回 true。 */
   restore?(): Promise<boolean>
   /** 浏览器模式:重新读取当前来源(目录 / 文件)以反映外部改动;上传快照无可重读则无操作。 */
   reload?(): Promise<void>

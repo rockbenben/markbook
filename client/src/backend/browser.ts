@@ -20,7 +20,6 @@ import { TABLES, loadLang, fmt } from '../i18n'
 import { SAMPLE_BOOK } from '../i18n/sample'
 
 type RootHandle = DirHandleLike & WritableDirHandleLike
-const RESTORE_TIMEOUT_MS = 5000
 
 // 失败形状与服务端一致:带**错误码**的 body,界面才能按当前语言给出说明
 // (只有 message 时客户端只能回落到一句笼统的「操作失败」)。
@@ -58,6 +57,8 @@ export class BrowserBackend implements Backend {
 
   private manualOrder: string[] = []
   private handlers: SubscribeHandlers | null = null
+  // 一旦用户选定来源，本页启动时发起的恢复就不能再切换书库。
+  private readonly restoreController = new AbortController()
 
   // 持有可写句柄(目录或文件)才可编辑;上传降级只读。
   get canEdit(): boolean { return this.dirHandle !== null || this.fileHandle !== null }
@@ -139,6 +140,7 @@ export class BrowserBackend implements Backend {
       if ((err as Error)?.name === 'AbortError') return null
       throw err
     }
+    this.restoreController.abort()
     onReading?.()
     const entries = await readDirectory(handle)
     requireTextEntries(entries)
@@ -164,6 +166,7 @@ export class BrowserBackend implements Backend {
     const fh = handles[0]
     if (!fh) return null
     requireTextFile(fh.name)
+    this.restoreController.abort()
     onReading?.()
     const { content, mtime } = await readFileHandle(fh)
     this.openSingle(fh, content, fh.name, mtime)
@@ -173,24 +176,28 @@ export class BrowserBackend implements Backend {
   }
   /** 上传文件夹(只读)。 */
   async loadFiles(files: File[]): Promise<AppConfig> {
+    this.restoreController.abort()
     const entries = await filesToEntries(files)
     requireTextEntries(entries)
     const name = uploadFolderName(files) || TABLES[loadLang()].uploadedSuffix
     this.loadEntries(null, entries)
-    await saveUploadSnapshot({ kind: 'folder', name, entries }) // 缓存以便刷新后只读重开
+    // 缓存以便刷新后只读重开，IndexedDB 无响应时也能继续阅读。
+    void saveUploadSnapshot({ kind: 'folder', name, entries })
     return saveBrowserConfig({ root: name })
   }
   /** 上传单个文件(只读)。 */
   async loadSingleFile(file: File): Promise<AppConfig> {
     requireTextFile(file.name)
+    this.restoreController.abort()
     const content = await file.text()
     this.openSingle(null, content, file.name, file.lastModified)
-    await saveUploadSnapshot({ kind: 'file', name: file.name, content, mtime: file.lastModified })
+    void saveUploadSnapshot({ kind: 'file', name: file.name, content, mtime: file.lastModified })
     return saveBrowserConfig({ root: file.name })
   }
 
   /** 加载内置示例(只读),供首次上手体验。 */
   async loadSample(): Promise<void> {
+    this.restoreController.abort()
     this.openSingle(null, SAMPLE_BOOK[loadLang()], TABLES[loadLang()].sampleFileName, 0)
     saveBrowserConfig({ root: TABLES[loadLang()].sampleTitle })
   }
@@ -224,26 +231,11 @@ export class BrowserBackend implements Backend {
     }
   }
 
-  /** 刷新后尝试恢复最近打开的书库，含上传降级保存的只读快照。 */
+  /** 刷新后在后台尝试恢复最近打开的书库，含上传降级保存的只读快照。 */
   async restore(): Promise<boolean> {
-    // IndexedDB 或文件句柄可能长期不返回。超时让用户手动打开，迟到的读取结果不能覆盖新书。
-    const controller = new AbortController()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<false>((resolve) => {
-      timer = setTimeout(() => {
-        controller.abort()
-        resolve(false)
-      }, RESTORE_TIMEOUT_MS)
-    })
+    const { signal } = this.restoreController
     try {
-      return await Promise.race([this.restoreLastLibrary(controller.signal), timeout])
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
-  private async restoreLastLibrary(signal: AbortSignal): Promise<boolean> {
-    try {
+      signal.throwIfAborted()
       const snap = await loadUploadSnapshot()
       signal.throwIfAborted()
       // 当前来源是只读快照时，避免较早的已授权句柄覆盖它。
@@ -257,7 +249,7 @@ export class BrowserBackend implements Backend {
             if (!q || (await q.call(h, { mode: 'read' })) === 'granted') {
               signal.throwIfAborted()
               await this.openFromHandle(e.handle as { kind?: string; name?: string }, signal)
-              return true
+              return !signal.aborted
             }
           }
         } catch { /* 句柄不可用:继续尝试上传快照 */ }
@@ -288,6 +280,7 @@ export class BrowserBackend implements Backend {
       const h = e.handle as { requestPermission?: (o: { mode: string }) => Promise<string> }
       const rq = h.requestPermission
       if (rq && (await rq.call(h, { mode: 'read' })) !== 'granted') return false
+      this.restoreController.abort()
       await this.openFromHandle(e.handle as { kind?: string; name?: string })
       void saveRecent(e.handle, e.name, e.kind) // 置顶
       void clearUploadSnapshot()

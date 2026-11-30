@@ -93,7 +93,6 @@ export default function App() {
   // 窄屏不能把 272px 目录塞进 flex 布局(正文只剩几十像素,一字一行),
   // 此时目录改成覆盖式抽屉;用独立状态驱动,不能复用「折叠」判断。
   const [narrow, setNarrow] = useState(isNarrowViewport)
-  const [restoring, setRestoring] = useState(api.mode === 'browser' && !!api.restore)
   const restoreTask = useRef<Promise<boolean> | null>(null)
   const tocBeforeImmersive = useRef(false)
   // 跟随窄/宽断点跨越自动折叠/展开(沉浸态下不干预,退出时由下方 effect 恢复)。
@@ -182,21 +181,21 @@ export default function App() {
     window.addEventListener('cv:reset', sync)
     return () => window.removeEventListener('cv:reset', sync)
   }, [])
-  // 刷新/重开后由本浏览器恢复上次来源:静态模式重新打开授权过的句柄或只读上传快照;
+  // 刷新/重开后由本浏览器恢复上次来源:静态模式在后台打开授权过的句柄或只读上传快照;
   // 服务端模式把本浏览器记住的 root/排序/标题来源重新下发给服务端(服务端不持久化配置)。
   // restoreTask 缓存这次恢复:StrictMode 下 effect 会跑两次,恢复只发起一次。
-  // 静态模式的载入不经过 reset 广播,故恢复成功后补派发一次,让最近来源 / 阅读位置命名空间跟随。
+  // 静态模式恢复成功后先通知视图读取新库的配置，再显示章节以定位到上次阅读位置。
   useEffect(() => {
     if (!api.restore) return
     let alive = true
     restoreTask.current ??= api.restore()
     void restoreTask.current.then(async (ok) => {
       if (!ok || !alive) return
+      if (api.mode === 'browser') window.dispatchEvent(new Event('cv:reset'))
       const chapters = await api.chapters()
       if (!alive) return
       setChapters(chapters)
-      if (api.mode === 'browser') window.dispatchEvent(new Event('cv:reset'))
-    }).catch(() => {}).finally(() => { if (alive) setRestoring(false) })
+    }).catch(() => {})
     return () => { alive = false }
   }, [setChapters])
   // WS:连接快照已在服务端自愈;客户端再加一层(belt-and-suspenders):
@@ -254,7 +253,7 @@ export default function App() {
             {t.skipToContent}
           </a>
           {!immersive ? (
-            <Header className="mb-header" inert={restoring}>
+            <Header className="mb-header">
               <Toolbar tocCollapsed={tocCollapsed} onToggleToc={() => setTocCollapsed((v) => !v)} />
             </Header>
           ) : null}
@@ -287,7 +286,7 @@ export default function App() {
             ) : null}
             <Layout className="mb-reader">
               <Content className="mb-reader-content" id="mb-main">
-                <AggregatedView restoring={restoring} />
+                <AggregatedView />
                 <Drawer
                   open={!!editingId}
                   onClose={() => window.dispatchEvent(new Event('cv:request-close-editor'))}

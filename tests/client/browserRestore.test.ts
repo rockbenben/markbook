@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { BrowserBackend } from '../../client/src/backend/browser'
-import { loadRecents, loadUploadSnapshot } from '../../client/src/backend/idbHandle'
+import { loadRecents, loadUploadSnapshot, saveUploadSnapshot } from '../../client/src/backend/idbHandle'
 
 vi.mock('../../client/src/backend/idbHandle', () => ({
   loadRecents: vi.fn(),
   loadUploadSnapshot: vi.fn(),
+  saveUploadSnapshot: vi.fn(),
 }))
 
 beforeEach(() => {
@@ -15,37 +16,59 @@ beforeEach(() => {
 })
 afterEach(() => { vi.useRealTimers() })
 
-it('浏览器存储一直不返回时结束自动恢复', async () => {
+it('浏览器存储一直不返回时仍可手动打开只读文件', async () => {
   vi.mocked(loadUploadSnapshot).mockReturnValue(new Promise(() => {}))
+  vi.mocked(saveUploadSnapshot).mockReturnValue(new Promise(() => {}))
   const backend = new BrowserBackend()
-  const restored = vi.fn()
-  void backend.restore().then(restored)
+  void backend.restore()
+  const opened = vi.fn()
+  void backend.loadSingleFile(new File(['# Manual chapter'], 'manual.md')).then(opened)
 
-  await vi.advanceTimersByTimeAsync(5000)
+  await vi.advanceTimersByTimeAsync(0)
 
-  expect(restored).toHaveBeenCalledWith(false)
-  expect(await backend.chapters()).toEqual([])
+  expect(opened).toHaveBeenCalledWith(expect.objectContaining({ root: 'manual.md' }))
+  expect((await backend.chapters()).map((chapter) => chapter.title)).toEqual(['Manual chapter'])
 })
 
-it('自动恢复超时后，迟到的文件内容不会覆盖手动打开的书', async () => {
+function mockSlowBook() {
   const getFile = vi.fn(() => new Promise<{ lastModified: number; text(): Promise<string> }>((resolve) => {
     setTimeout(() => resolve({ lastModified: 1, text: async () => '# Late chapter' }), 6000)
   }))
   const handle = { kind: 'file', name: 'late.md', getFile }
   vi.mocked(loadRecents).mockResolvedValue([{ name: handle.name, kind: handle.kind, handle }])
+  return getFile
+}
+
+it('允许大文件在后台读取超过 5 秒后恢复', async () => {
+  const getFile = mockSlowBook()
   const backend = new BrowserBackend()
   const restored = vi.fn()
   void backend.restore().then(restored)
 
   await vi.advanceTimersByTimeAsync(5000)
   expect(getFile).toHaveBeenCalledOnce()
-  expect(restored).toHaveBeenCalledWith(false)
+  expect(restored).not.toHaveBeenCalled()
+  expect(await backend.chapters()).toEqual([])
+
+  await vi.advanceTimersByTimeAsync(1000)
+
+  expect(restored).toHaveBeenCalledWith(true)
+  expect((await backend.chapters()).map((chapter) => chapter.title)).toEqual(['Late chapter'])
+})
+
+it('手动打开书库会丢弃迟到的后台恢复结果', async () => {
+  const getFile = mockSlowBook()
+  const backend = new BrowserBackend()
+  const restoring = backend.restore()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(getFile).toHaveBeenCalledOnce()
 
   await backend.loadSample()
   const root = (await backend.getConfig()).root
   const chapters = await backend.chapters()
-  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(5000)
 
+  await expect(restoring).resolves.toBe(false)
   expect(await backend.chapters()).toEqual(chapters)
   expect((await backend.getConfig()).root).toBe(root)
   expect(backend.canEdit).toBe(false)
