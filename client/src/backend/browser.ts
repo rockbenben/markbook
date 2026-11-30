@@ -20,6 +20,7 @@ import { TABLES, loadLang, fmt } from '../i18n'
 import { SAMPLE_BOOK } from '../i18n/sample'
 
 type RootHandle = DirHandleLike & WritableDirHandleLike
+const RESTORE_TIMEOUT_MS = 5000
 
 // 失败形状与服务端一致:带**错误码**的 body,界面才能按当前语言给出说明
 // (只有 message 时客户端只能回落到一句笼统的「操作失败」)。
@@ -207,37 +208,61 @@ export class BrowserBackend implements Backend {
   }
 
   /** 用已授权的句柄(目录或文件)载入。 */
-  private async openFromHandle(handle: { kind?: string; name?: string }): Promise<void> {
+  private async openFromHandle(handle: { kind?: string; name?: string }, signal?: AbortSignal): Promise<void> {
     if (handle.kind === 'file') {
       const fh = handle as unknown as FileHandleRW
       const { content, mtime } = await readFileHandle(fh)
+      signal?.throwIfAborted()
       this.openSingle(fh, content, fh.name, mtime)
       saveBrowserConfig({ root: fh.name }) // 与目录分支对称:回填 root(localStorage 被清但句柄尚存时仍正确)
     } else {
       const dh = handle as unknown as RootHandle
-      this.loadEntries(dh, await readDirectory(dh))
+      const entries = await readDirectory(dh)
+      signal?.throwIfAborted()
+      this.loadEntries(dh, entries)
       saveBrowserConfig({ root: dh.name })
     }
   }
 
   /** 刷新后尝试恢复最近打开的书库，含上传降级保存的只读快照。 */
   async restore(): Promise<boolean> {
+    // IndexedDB 或文件句柄可能长期不返回。超时让用户手动打开，迟到的读取结果不能覆盖新书。
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<false>((resolve) => {
+      timer = setTimeout(() => {
+        controller.abort()
+        resolve(false)
+      }, RESTORE_TIMEOUT_MS)
+    })
+    try {
+      return await Promise.race([this.restoreLastLibrary(controller.signal), timeout])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  private async restoreLastLibrary(signal: AbortSignal): Promise<boolean> {
     try {
       const snap = await loadUploadSnapshot()
+      signal.throwIfAborted()
       // 当前来源是只读快照时，避免较早的已授权句柄覆盖它。
       if (!snap || snap.name !== loadBrowserConfig().root) {
         try {
           const e = (await loadRecents())[0]
+          signal.throwIfAborted()
           if (e) {
             const h = e.handle as { queryPermission?: (o: { mode: string }) => Promise<string> }
             const q = h.queryPermission
             if (!q || (await q.call(h, { mode: 'read' })) === 'granted') {
-              await this.openFromHandle(e.handle as { kind?: string; name?: string })
+              signal.throwIfAborted()
+              await this.openFromHandle(e.handle as { kind?: string; name?: string }, signal)
               return true
             }
           }
         } catch { /* 句柄不可用:继续尝试上传快照 */ }
       }
+      signal.throwIfAborted()
       if (snap) {
         if (snap.kind === 'file') this.openSingle(null, snap.content, snap.name, snap.mtime)
         else this.loadEntries(null, snap.entries)
