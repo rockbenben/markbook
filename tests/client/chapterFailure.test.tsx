@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 vi.mock('../../client/src/api', () => ({ api: { raw: vi.fn() } }))
 import { ChapterItem } from '../../client/src/components/ChapterItem'
 import { useStore } from '../../client/src/store'
@@ -40,5 +40,24 @@ describe('ChapterItem 的读取失败态', () => {
     expect(useStore.getState().contentErrorById['x']).toBeUndefined()
     // 正文怎么渲染由 chapterblock.test.tsx 直连 ChapterBlock 钉;这里不依赖懒加载分块落地,
     // 否则这条测试的成败取决于同一 worker 里有没有别的文件先把那一大串模块焐热。
+  })
+
+  it('编辑中保存清空正文缓存后，关闭编辑器会重新取正文', async () => {
+    const raw = vi.mocked(api.raw).mockResolvedValue({ content: '保存前的正文', mtime: ch.mtime })
+    const view = render(<ChapterItem chapter={ch} />)
+    await waitFor(() => expect(useStore.getState().contentById[ch.id]?.text).toBe('保存前的正文'))
+    const saved = { ...ch, mtime: ch.mtime + 1 }
+    raw.mockResolvedValue({ content: '保存后的正文', mtime: saved.mtime })
+
+    act(() => useStore.getState().startEditing(ch.id))
+    act(() => useStore.getState().apply({ type: 'reset', chapters: [saved] }))
+    view.rerender(<ChapterItem chapter={saved} />)
+    expect(useStore.getState().contentById[ch.id]).toBeUndefined()
+    expect(raw).toHaveBeenCalledTimes(1)
+
+    act(() => useStore.getState().stopEditing())
+
+    expect(raw).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(useStore.getState().contentById[ch.id]?.text).toBe('保存后的正文'))
   })
 })

@@ -28,7 +28,9 @@ export function ChapterItem({ chapter }: { chapter: Chapter }) {
   const view = useStore((s) => s.globalView)
   const t = useStore((s) => s.t)
   const contentNonce = useStore((s) => s.contentNonce)
-  useEffect(() => { ensureContent(chapter) }, [chapter.id, chapter.mtime, contentNonce, ensureContent]) // mtime 变化或刷新时重取
+  const editing = useStore((s) => s.editingId === chapter.id)
+  // 保存可能在编辑中清掉正文缓存。编辑器关闭时再取一次，因为编辑期间 ensureContent 会跳过这章。
+  useEffect(() => { ensureContent(chapter) }, [chapter.id, chapter.mtime, contentNonce, editing, ensureContent])
   // 失败态站在懒加载边界之外:读不到的章节更不该为它拉渲染链,而渲染链本身可能正是没到位的那个。
   if (failed) {
     return (
