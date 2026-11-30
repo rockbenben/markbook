@@ -111,7 +111,9 @@ const serverApi: Backend = {
   },
   setConfig: (patch) => putConfig(patch),
   // 最近来源:服务端模式以本浏览器记住的 recentRoots(路径数组)为准,与静态版共用顶栏入口。
-  listRecents: async () => (loadBrowserConfig().recentRoots ?? []).map((p, id) => ({ id, name: recentName(p), kind: recentKind(p) })),
+  listRecents: async () => (loadBrowserConfig().recentRoots ?? []).map((path, id) => ({
+    id, path, name: recentName(path), kind: recentKind(path),
+  })),
   openRecent: async (id) => {
     const root = (loadBrowserConfig().recentRoots ?? [])[id]
     if (!root) return false

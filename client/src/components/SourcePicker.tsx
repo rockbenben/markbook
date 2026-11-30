@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Spin, Typography } from 'antd'
-import { ArrowRightOutlined, CloseOutlined, FolderOutlined, FileTextOutlined, LockOutlined } from '@ant-design/icons'
+import { ArrowRightOutlined, FolderOutlined, FileTextOutlined, LockOutlined } from '@ant-design/icons'
 import { api } from '../api'
 import { abortable } from '../abortable'
 import { useStore } from '../store'
 import { supportsFsAccess, supportsFilePicker } from '../backend/fsAccess'
 import { fmt, LOCALE_TAG, type UIStrings } from '../i18n'
+import type { RecentSource } from '../backend/types'
+import { RecentSources } from './RecentSources'
 
-type Recent = { id: number; name: string; kind: string }
 type Phase = 'selecting' | 'reading'
 
 function sourceErrorText(error: unknown, t: UIStrings, fallback: string): string {
@@ -32,7 +33,7 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
   const t = useStore((s) => s.t)
   const lang = useStore((s) => s.lang)
   const setChapters = useStore((s) => s.setChapters)
-  const [recents, setRecents] = useState<Recent[]>([])
+  const [recents, setRecents] = useState<RecentSource[]>([])
   const [phase, setPhase] = useState<Phase | null>(null)
   const [cancelled, setCancelled] = useState(false)
   const busy = phase !== null
@@ -102,7 +103,7 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
     e.target.value = ''
     if (f) void run(async (signal) => (await api.loadSingleFile?.(f, signal))?.root ?? null, t.readFileFailed)
   }
-  const openRecent = (r: Recent) => run(async (signal) => {
+  const openRecent = (r: RecentSource) => run(async (signal) => {
     if (!await api.openRecent?.(r.id, signal)) throw new Error()
     return r.name
   }, t.cannotOpenReauth)
@@ -153,17 +154,7 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
       {recents.length > 0 ? (
         <section className="mb-source-recent">
           <h2>{t.recentSources}</h2>
-          <ul>
-            {recents.map((r) => (
-              <li key={r.id}>
-                <button type="button" className="mb-recent-link" disabled={busy} onClick={() => openRecent(r)} title={r.name}>
-                  {r.kind === 'file' ? <FileTextOutlined /> : <FolderOutlined />}
-                  <span>{r.name}</span>
-                </button>
-                <Button type="text" size="small" disabled={busy} icon={<CloseOutlined />} aria-label={t.remove} onClick={() => removeRecent(r.id)} />
-              </li>
-            ))}
-          </ul>
+          <RecentSources sources={recents} onOpen={openRecent} onRemove={removeRecent} disabled={busy} />
         </section>
       ) : null}
       {compact ? null : (

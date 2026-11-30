@@ -19,6 +19,15 @@ export interface SubscribeHandlers {
   onOpen: () => void
 }
 
+export interface RecentSource {
+  id: number
+  name: string
+  kind: string
+  /** 服务端提供完整路径，浏览器句柄只提供名称。 */
+  path?: string
+  openedAt?: number
+}
+
 export interface Backend {
   /** 运行模式;UI 据此做能力裁剪。 */
   readonly mode: 'server' | 'browser'
@@ -59,7 +68,7 @@ export interface Backend {
   /** 浏览器模式:加载内置示例(只读),供首次上手「先看看」。 */
   loadSample?(): Promise<void>
   /** 最近打开过的来源列表(MRU),供「最近」快捷入口。 */
-  listRecents?(): Promise<{ id: number; name: string; kind: string }[]>
+  listRecents?(): Promise<RecentSource[]>
   /** 用户手势触发:打开第 id 个最近来源(必要时重新授权);成功返回 true。 */
   openRecent?(id: number, signal?: AbortSignal): Promise<boolean>
   /** 从最近列表移除第 id 项。 */

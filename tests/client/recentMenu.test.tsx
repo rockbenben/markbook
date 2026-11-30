@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { App as AntdApp } from 'antd'
 import { RecentMenu } from '../../client/src/components/RecentMenu'
 import { api } from '../../client/src/api'
+import { useStore } from '../../client/src/store'
 import type { Backend } from '../../client/src/backend/types'
 
 // antd Popover/Trigger 依赖 ResizeObserver、List 依赖 matchMedia,jsdom 均未实现:补空实现。
@@ -21,17 +22,28 @@ const reqApi = api as unknown as Required<Backend>
 describe('RecentMenu(顶栏最近打开)', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
-  it('点击按钮后列出最近来源,首项标记「当前」', async () => {
+  it('区分同名来源、标记实际打开项，聚焦时显示完整路径', async () => {
     const list = vi.spyOn(reqApi, 'listRecents').mockResolvedValue([
-      { id: 0, name: '当前小说', kind: 'directory' },
-      { id: 1, name: '手册.md', kind: 'file' },
+      { id: 0, name: '小说', kind: 'directory', path: 'D:/收藏/小说' },
+      { id: 1, name: '小说', kind: 'directory', path: 'D:/连载/小说' },
     ])
-    render(<RecentMenu />)
-    await waitFor(() => expect(list).toHaveBeenCalled()) // 等挂载时的 refresh 填充 recents 再开弹层
-    fireEvent.click(screen.getByLabelText('最近打开'))
-    expect(await screen.findByText('当前小说', undefined, { timeout: 3000 })).toBeTruthy()
-    expect(screen.getByText('手册.md')).toBeTruthy()
-    expect(screen.getByText('当前')).toBeTruthy() // MRU 首项标记
+    const previousRoot = useStore.getState().root
+    useStore.setState({ root: 'D:/连载/小说' })
+    const view = render(<RecentMenu />)
+    try {
+      await waitFor(() => expect(list).toHaveBeenCalled())
+      fireEvent.click(screen.getByLabelText('最近打开'))
+      const archive = await screen.findByRole('button', { name: /小说.*D:\/收藏\// })
+      const current = screen.getByRole('button', { name: /小说.*D:\/连载\// })
+      expect(within(current.closest('li')!).getByText('当前')).toBeTruthy()
+      expect(within(archive.closest('li')!).queryByText('当前')).toBeNull()
+
+      fireEvent.focus(current)
+      expect(await screen.findByText('D:/连载/小说')).toBeTruthy()
+    } finally {
+      view.unmount()
+      useStore.setState({ root: previousRoot })
+    }
   })
 
   it('点击条目调用 openRecent(条目本身是键盘可达的按钮)', async () => {

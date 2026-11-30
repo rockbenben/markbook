@@ -2,7 +2,7 @@
 // 选文件读写,或上传降级(只读);配置存 localStorage。支持目录模式(每文件一章)与单文件
 // 模式(一个大文件按标题拆章)。无跨进程实时监听;突变后用合成 reset 通知 UI 刷新。
 import type { Chapter, RawResponse, SearchHit, ReplaceResult, AppConfig } from '../../../shared/types'
-import type { Backend, BrowseResult, SubscribeHandlers } from './types'
+import type { Backend, BrowseResult, RecentSource, SubscribeHandlers } from './types'
 import { BrowserStore, type FileEntry } from './browserStore'
 import { BrowserSingleFileStore } from './singleFileStore'
 import {
@@ -277,8 +277,8 @@ export class BrowserBackend implements Backend {
   }
 
   /** 最近来源列表(MRU,队首最新),供「最近」快捷入口显示。 */
-  async listRecents(): Promise<{ id: number; name: string; kind: string }[]> {
-    return (await loadRecents()).map((e, i) => ({ id: i, name: e.name, kind: e.kind }))
+  async listRecents(): Promise<RecentSource[]> {
+    return (await loadRecents()).map(({ name, kind, openedAt }, id) => ({ id, name, kind, openedAt }))
   }
 
   /** 用户手势触发:打开第 id 个最近来源(必要时重新申请权限),成功则置顶并载入。 */

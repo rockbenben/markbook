@@ -370,7 +370,7 @@ pre.raw { white-space: pre-wrap; font-family: ui-monospace, monospace; backgroun
   text-align: start;
 }
 .mb-bookmark-link:hover, .mb-recent-link:hover:not(:disabled) { background: var(--mb-chrome); }
-.mb-bookmark-link span, .mb-bookmark-link small, .mb-recent-link span:last-child {
+.mb-bookmark-link span, .mb-bookmark-link small, .mb-recent-meta > * {
   display: block;
   max-width: 100%;
   overflow: hidden;
@@ -533,17 +533,14 @@ pre.raw { white-space: pre-wrap; font-family: ui-monospace, monospace; backgroun
 .mb-source .mb-source-sample { padding-inline: 0; }
 .mb-source-recent { width: 100%; border-top: 1px solid var(--mb-rule); padding-top: 12px; }
 .mb-source-recent h2 { margin: 0 0 6px; color: var(--mb-quiet); font-size: 13px; font-weight: 600; }
-.mb-source-recent ul { list-style: none; padding: 0; margin: 0; max-height: 175px; overflow: auto; }
-.mb-source-recent li { display: flex; align-items: center; gap: 8px; }
+.mb-recent-list { list-style: none; padding: 2px; margin: 0; overflow: auto; }
+.mb-recent-list li { display: flex; align-items: center; gap: 4px; }
+.mb-source-recent .mb-recent-list { max-height: 175px; }
+.mb-recent-popover { width: min(320px, calc(100vw - 56px)); }
+.mb-recent-popover .mb-recent-list { max-height: 360px; }
 .mb-recent-link { flex-direction: row; align-items: center; gap: 8px; }
-/* 「最近打开」条目名:整行点击之外还得有一条键盘可达的路径,故包一层真按钮。 */
-.mb-recent-title {
-  display: block; width: 100%; padding: 0; border: 0; background: none;
-  color: var(--mb-ink); font: inherit; text-align: start; cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.mb-recent-title:hover { color: var(--accent); }
-.mb-recent-link span:last-child { min-width: 0; }
+.mb-recent-meta { display: grid; min-width: 0; gap: 1px; }
+.mb-recent-meta small, .mb-recent-meta time { color: var(--mb-quiet); font-size: 12px; }
 .mb-trust { display: flex; align-items: center; gap: 7px; color: var(--mb-quiet); font-size: 12px; }
 .mb-trust .anticon { color: var(--accent); }
 

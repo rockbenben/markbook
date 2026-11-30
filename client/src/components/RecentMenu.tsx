@@ -1,25 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { App, Button, Empty, List, Popover, Spin, Tag, Typography } from 'antd'
-import { ClockCircleOutlined, FolderOutlined, FileTextOutlined, CloseOutlined } from '@ant-design/icons'
+import { App, Button, Empty, Popover, Spin, Typography } from 'antd'
+import { ClockCircleOutlined } from '@ant-design/icons'
 import { api } from '../api'
 import { abortable } from '../abortable'
 import { useStore } from '../store'
 import { fmt, LOCALE_TAG } from '../i18n'
-
-type Recent = { id: number; name: string; kind: string }
+import type { RecentSource } from '../backend/types'
+import { RecentSources } from './RecentSources'
 
 /**
  * 顶栏「最近打开」快捷入口:列出最近来源,点选切换、× 移除。两端共用——
  * 服务端版与静态版都实现了 Backend.listRecents/openRecent/removeRecent;静态版切库后还要
  * 自己重取章节并广播 cv:reset(服务端由 WS reset 推送),故 openRecent 里按 mode 分支。
- * 最近列表为 MRU,队首即当前来源(切库时置顶),故首项标记「当前」。
+ * 当前来源按已打开的书库匹配，避免把已移除或未成功恢复的最近项目标为当前。
  */
 export function RecentMenu({ quiet }: { quiet?: boolean }) {
   const { message } = App.useApp()
   const t = useStore((s) => s.t)
   const lang = useStore((s) => s.lang)
   const setChapters = useStore((s) => s.setChapters)
-  const [recents, setRecents] = useState<Recent[]>([])
+  const root = useStore((s) => s.root)
+  const [recents, setRecents] = useState<RecentSource[]>([])
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const opening = useRef<AbortController | null>(null)
@@ -33,7 +34,7 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
     return () => window.removeEventListener('cv:reset', h)
   }, [])
 
-  const openRecent = async (recent: Recent) => {
+  const openRecent = async (recent: RecentSource) => {
     if (opening.current) return
     const controller = new AbortController()
     opening.current = controller
@@ -64,6 +65,8 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
 
   // 后端未实现「最近」能力时不渲染(理论上两端都已实现)。
   if (!api.listRecents) return null
+  // 网页版同名句柄不提供路径，只有唯一匹配时才能标记当前来源。
+  const current = recents.filter((r) => r.path ? r.path === root : api.canEdit && r.name === root)
 
   const content = busy ? (
     <div className="mb-source-status" role="status">
@@ -74,42 +77,14 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
   ) : recents.length === 0 ? (
     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t.noRecent} style={{ margin: '8px 0' }} />
   ) : (
-    <List
-      size="small"
-      style={{ width: 280, maxHeight: 360, overflowY: 'auto' }}
-      dataSource={recents}
-      renderItem={(r, i) => (
-        <List.Item
-          style={{ cursor: 'pointer', paddingInline: 4 }}
-          onClick={() => openRecent(r)}
-          actions={[
-            <Button
-              key="rm"
-              type="text"
-              size="small"
-              aria-label={t.remove}
-              icon={<CloseOutlined />}
-              onClick={(e) => { e.stopPropagation(); remove(r.id) }}
-            />,
-          ]}
-        >
-          <List.Item.Meta
-            avatar={r.kind === 'file' ? <FileTextOutlined /> : <FolderOutlined />}
-            // 整行 onClick 只有鼠标能到;名字包一层真按钮,键盘与读屏才有「打开这个来源」的入口。
-            title={(
-              <button
-                type="button"
-                className="mb-recent-title"
-                onClick={(e) => { e.stopPropagation(); void openRecent(r) }}
-              >
-                {r.name}
-              </button>
-            )}
-            description={i === 0 ? <Tag color="success" style={{ marginInlineEnd: 0 }}>{t.current}</Tag> : undefined}
-          />
-        </List.Item>
-      )}
-    />
+    <div className="mb-recent-popover">
+      <RecentSources
+        sources={recents}
+        currentId={current.length === 1 ? current[0].id : undefined}
+        onOpen={openRecent}
+        onRemove={remove}
+      />
+    </div>
   )
 
   return (

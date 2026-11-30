@@ -15,13 +15,13 @@ describe('serverApi 最近来源(顶栏「最近」入口)', () => {
     expect(api.mode).toBe('server')
   })
 
-  it('listRecents 把 recentRoots 路径映射为 {id,name,kind}', async () => {
-    saveBrowserConfig({ recentRoots: ['D:/小说/全本', 'D:/手册/guide.md', '/home/u/notes'] })
+  it('listRecents 保留完整路径，供同名来源展示与区分', async () => {
+    saveBrowserConfig({ recentRoots: ['D:/小说/全本', 'D:\\手册\\guide.md', '/home/u/全本'] })
     const r = await api.listRecents!()
     expect(r).toEqual([
-      { id: 0, name: '全本', kind: 'directory' },
-      { id: 1, name: 'guide.md', kind: 'file' },
-      { id: 2, name: 'notes', kind: 'directory' },
+      { id: 0, name: '全本', kind: 'directory', path: 'D:/小说/全本' },
+      { id: 1, name: 'guide.md', kind: 'file', path: 'D:\\手册\\guide.md' },
+      { id: 2, name: '全本', kind: 'directory', path: '/home/u/全本' },
     ])
   })
 

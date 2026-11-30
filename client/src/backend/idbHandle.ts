@@ -6,7 +6,7 @@ const STORE = 'handles'
 const KEY = 'recents'
 const CAP = 8
 
-export interface RecentEntry { name: string; kind: string; handle: unknown }
+export interface RecentEntry { name: string; kind: string; handle: unknown; openedAt?: number }
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -48,13 +48,14 @@ async function isSame(a: unknown, b: unknown, name: string, kind: string, eName:
 
 /** 把一个句柄置于 MRU 队首(去重、截断到 CAP)。失败静默。 */
 export async function saveRecent(handle: unknown, name: string, kind: string): Promise<void> {
+  const openedAt = Date.now()
   try {
     const cur = await loadRecents()
     const kept: RecentEntry[] = []
     for (const e of cur) {
       if (!(await isSame(e.handle, handle, name, kind, e.name, e.kind))) kept.push(e)
     }
-    const next = [{ name, kind, handle }, ...kept].slice(0, CAP)
+    const next = [{ name, kind, handle, openedAt }, ...kept].slice(0, CAP)
     await withStore('readwrite', (s) => s.put(next, KEY))
   } catch { /* ignore */ }
 }
