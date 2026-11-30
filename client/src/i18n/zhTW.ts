@@ -203,7 +203,7 @@ export const zhTW: UIStrings = {
 
   readFolderFailed: "讀取資料夾失敗，請重試",
   readFileFailed: "讀取檔案失敗，請重試",
-  cannotOpenReauth: "無法開啟，可能需要重新授權或該位置已無法使用",
+  cannotOpenReauth: "無法開啟這筆最近記錄，請重新選擇資料夾或檔案。",
   openFailed: "開啟失敗，請重試",
   loadSampleFailed: "載入範例失敗",
   sourceIntro: "選一個含 .md / .txt 的資料夾，或單一文字檔，即可閱讀與編輯。",

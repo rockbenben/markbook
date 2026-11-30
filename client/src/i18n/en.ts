@@ -198,7 +198,7 @@ export const en: UIStrings = {
 
   readFolderFailed: "Could not read the folder — please try again",
   readFileFailed: "Could not read the file — please try again",
-  cannotOpenReauth: "Can't open it — you may need to grant access again, or the location is gone",
+  cannotOpenReauth: "Could not open this recent item. Choose the folder or file again to grant access.",
   openFailed: "Could not open — please try again",
   loadSampleFailed: "Could not load the sample",
   sourceIntro: "Pick a folder containing .md / .txt files, or a single text file, and start reading and editing.",

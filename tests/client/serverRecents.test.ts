@@ -37,7 +37,8 @@ describe('serverApi 最近来源(顶栏「最近」入口)', () => {
       jsonResponse({ root: 'D:/b', ignore: [], sortMode: 'path', titleSource: 'heading' }))
     vi.stubGlobal('fetch', fetchMock)
 
-    const ok = await api.openRecent!(1)
+    const recents = await api.listRecents!()
+    const ok = await api.openRecent!(recents[1])
     expect(ok).toBe(true)
     const cfgCall = fetchMock.mock.calls.find((c) => String(c[0]).includes('/api/config'))
     expect(cfgCall).toBeTruthy()
@@ -47,11 +48,11 @@ describe('serverApi 最近来源(顶栏「最近」入口)', () => {
     expect((loadBrowserConfig().recentRoots ?? [])[0]).toBe('D:/b')
   })
 
-  it('openRecent 下标越界返回 false 且不发请求', async () => {
+  it('openRecent 对已移除的来源返回 false 且不发请求', async () => {
     saveBrowserConfig({ recentRoots: ['D:/a'] })
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    const ok = await api.openRecent!(5)
+    const ok = await api.openRecent!({ id: 0, name: 'b', kind: 'directory', path: 'D:/b' })
     expect(ok).toBe(false)
     expect(fetchMock).not.toHaveBeenCalled()
   })

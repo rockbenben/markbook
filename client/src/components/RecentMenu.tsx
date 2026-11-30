@@ -41,8 +41,8 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
     setBusy(true)
     try {
       const opened = api.mode === 'browser'
-        ? await abortable(controller.signal, async () => api.openRecent?.(recent.id, controller.signal))
-        : await api.openRecent?.(recent.id)
+        ? await abortable(controller.signal, async () => api.openRecent?.(recent, controller.signal))
+        : await api.openRecent?.(recent)
       if (!opened) throw new Error()
       if (api.mode === 'browser') {
         const chapters = await api.chapters()

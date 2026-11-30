@@ -12,7 +12,7 @@ import {
   type DirHandleLike, type WritableDirHandleLike, type FileHandleRW,
 } from './fsAccess'
 import { loadBrowserConfig, saveBrowserConfig } from './browserConfig'
-import { loadRecents, saveRecent, removeRecent, saveUploadSnapshot, loadUploadSnapshot, clearUploadSnapshot } from './idbHandle'
+import { loadRecents, saveRecent, removeRecent, saveUploadSnapshot, loadUploadSnapshot, clearUploadSnapshot, type RecentEntry } from './idbHandle'
 import { safeBaseName, uniqueName, renameFileTarget, rewriteHeadingTitle } from '../../../core/naming'
 import { escapeRegExp, countMatches } from '../../../core/regex'
 import { tidyText, type TidyOptions } from '../../../core/tidy'
@@ -59,6 +59,8 @@ export class BrowserBackend implements Backend {
   private handlers: SubscribeHandlers | null = null
   // 一旦用户选定来源，本页启动时发起的恢复就不能再切换书库。
   private readonly restoreController = new AbortController()
+  // 各入口可能持有不同批次的列表。把展示条目绑定到当时的句柄，点击时不必重读 IndexedDB。
+  private readonly recentEntries = new WeakMap<RecentSource, RecentEntry>()
 
   // 持有可写句柄(目录或文件)才可编辑;上传降级只读。
   get canEdit(): boolean { return this.dirHandle !== null || this.fileHandle !== null }
@@ -278,18 +280,23 @@ export class BrowserBackend implements Backend {
 
   /** 最近来源列表(MRU,队首最新),供「最近」快捷入口显示。 */
   async listRecents(): Promise<RecentSource[]> {
-    return (await loadRecents()).map(({ name, kind, openedAt }, id) => ({ id, name, kind, openedAt }))
+    return (await loadRecents()).map((entry, id) => {
+      const { name, kind, openedAt } = entry
+      const source = { id, name, kind, openedAt }
+      this.recentEntries.set(source, entry)
+      return source
+    })
   }
 
-  /** 用户手势触发:打开第 id 个最近来源(必要时重新申请权限),成功则置顶并载入。 */
-  async openRecent(id: number, signal?: AbortSignal): Promise<boolean> {
+  /** 用户手势触发:打开对应句柄，成功后置顶。 */
+  async openRecent(source: RecentSource, signal?: AbortSignal): Promise<boolean> {
     try {
       signal?.throwIfAborted()
-      const e = (await loadRecents())[id]
-      signal?.throwIfAborted()
+      const e = this.recentEntries.get(source)
       if (!e) return false
       const h = e.handle as { requestPermission?: (o: { mode: string }) => Promise<string> }
       const rq = h.requestPermission
+      // 申请权限必须沿用点击产生的用户激活，等存储或其他异步操作可能使它失效。
       if (rq && (await rq.call(h, { mode: 'read' })) !== 'granted') return false
       signal?.throwIfAborted()
       this.restoreController.abort()

@@ -104,7 +104,7 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
     if (f) void run(async (signal) => (await api.loadSingleFile?.(f, signal))?.root ?? null, t.readFileFailed)
   }
   const openRecent = (r: RecentSource) => run(async (signal) => {
-    if (!await api.openRecent?.(r.id, signal)) throw new Error()
+    if (!await api.openRecent?.(r, signal)) throw new Error()
     return r.name
   }, t.cannotOpenReauth)
   const removeRecent = (id: number) => { void api.removeRecent?.(id)?.then(refreshRecents).catch(() => setError(t.actionFailed)) }

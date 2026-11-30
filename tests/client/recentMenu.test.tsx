@@ -54,7 +54,7 @@ describe('RecentMenu(顶栏最近打开)', () => {
     // 整行 onClick 只有鼠标到得了;名字必须是按钮,键盘/读屏才有入口。
     const item = await screen.findByRole('button', { name: '某库' })
     fireEvent.click(item)
-    await waitFor(() => expect(open).toHaveBeenCalledWith(3))
+    await waitFor(() => expect(open).toHaveBeenCalledWith({ id: 3, name: '某库', kind: 'directory' }))
   })
 
   it('无最近来源时显示空状态', async () => {
@@ -84,7 +84,7 @@ describe('RecentMenu(顶栏最近打开)', () => {
 
       expect(signal?.aborted).toBe(true)
       fireEvent.click(await screen.findByRole('button', { name: '另一本书' }))
-      expect(open.mock.calls[1][0]).toBe(1)
+      expect(open.mock.calls[1][0].id).toBe(1)
       await screen.findByRole('button', { name: '另一本书' })
     } finally {
       Object.assign(api, { mode: previousMode })

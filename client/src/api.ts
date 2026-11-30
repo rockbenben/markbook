@@ -114,9 +114,8 @@ const serverApi: Backend = {
   listRecents: async () => (loadBrowserConfig().recentRoots ?? []).map((path, id) => ({
     id, path, name: recentName(path), kind: recentKind(path),
   })),
-  openRecent: async (id) => {
-    const root = (loadBrowserConfig().recentRoots ?? [])[id]
-    if (!root) return false
+  openRecent: async ({ path: root }) => {
+    if (!root || !(loadBrowserConfig().recentRoots ?? []).includes(root)) return false
     try { await putConfig({ root }); return true } catch { return false } // 路径已不可用:保持当前库
   },
   removeRecent: async (id) => {

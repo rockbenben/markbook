@@ -6,6 +6,8 @@ vi.mock('../../client/src/backend/idbHandle', () => ({
   loadRecents: vi.fn(),
   loadUploadSnapshot: vi.fn(),
   saveUploadSnapshot: vi.fn(),
+  saveRecent: vi.fn(),
+  clearUploadSnapshot: vi.fn(),
 }))
 
 beforeEach(() => {
@@ -84,7 +86,8 @@ it('读取失效的最近来源时保留当前书库', async () => {
   await backend.loadSample()
   const chapters = await backend.chapters()
 
-  await expect(backend.openRecent(0)).resolves.toBe(false)
+  const [source] = await backend.listRecents()
+  await expect(backend.openRecent(source)).resolves.toBe(false)
   expect(await backend.chapters()).toEqual(chapters)
 })
 
@@ -92,7 +95,8 @@ it('取消最近来源后忽略迟到的文件内容', async () => {
   const getFile = mockSlowBook()
   const backend = new BrowserBackend()
   const controller = new AbortController()
-  const opening = backend.openRecent(0, controller.signal)
+  const [source] = await backend.listRecents()
+  const opening = backend.openRecent(source, controller.signal)
   await vi.advanceTimersByTimeAsync(0)
   expect(getFile).toHaveBeenCalledOnce()
   controller.abort()
@@ -105,6 +109,33 @@ it('取消最近来源后忽略迟到的文件内容', async () => {
   await expect(opening).resolves.toBe(false)
   expect(await backend.chapters()).toEqual(chapters)
   expect((await backend.getConfig()).root).toBe(root)
+})
+
+it('点击最近记录时立即用该条记录的句柄申请授权', async () => {
+  const requestPermission = vi.fn().mockResolvedValue('granted')
+  const handle = {
+    name: 'notes', kind: 'directory', requestPermission,
+    async *entries() {
+      yield ['chapter.md', {
+        kind: 'file', name: 'chapter.md',
+        async getFile() { return { lastModified: 1, text: async () => '# Reopened chapter' } },
+      }]
+    },
+  }
+  const stored = vi.mocked(loadRecents)
+  stored.mockResolvedValueOnce([{ name: handle.name, kind: handle.kind, handle }])
+  const backend = new BrowserBackend()
+  const [source] = await backend.listRecents()
+  // 其他入口可能已刷新列表，但首屏仍持有旧列表中的这一行。
+  stored.mockResolvedValueOnce([{ name: 'other', kind: 'directory', handle: {} }])
+  await backend.listRecents()
+  stored.mockReturnValue(new Promise(() => {}))
+
+  const opening = backend.openRecent(source)
+
+  expect(requestPermission).toHaveBeenCalledWith({ mode: 'read' })
+  await expect(opening).resolves.toBe(true)
+  expect((await backend.chapters()).map((chapter) => chapter.title)).toEqual(['Reopened chapter'])
 })
 
 it('正常恢复已保存的只读快照', async () => {

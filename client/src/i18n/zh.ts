@@ -197,7 +197,7 @@ export const zh: UIStrings = {
 
   readFolderFailed: "读取文件夹失败，请重试",
   readFileFailed: "读取文件失败，请重试",
-  cannotOpenReauth: "无法打开，可能需要重新授权或该位置已不可用",
+  cannotOpenReauth: "无法打开这条最近记录，请重新选择文件夹或文件。",
   openFailed: "打开失败，请重试",
   loadSampleFailed: "加载示例失败",
   sourceIntro: "选一个含 .md / .txt 的文件夹，或单个文本文件，即可阅读与编辑。",
