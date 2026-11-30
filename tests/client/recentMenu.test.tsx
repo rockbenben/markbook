@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { App as AntdApp } from 'antd'
 import { RecentMenu } from '../../client/src/components/RecentMenu'
 import { api } from '../../client/src/api'
 import type { Backend } from '../../client/src/backend/types'
@@ -49,5 +50,32 @@ describe('RecentMenu(顶栏最近打开)', () => {
     render(<RecentMenu />)
     fireEvent.click(screen.getByLabelText('最近打开'))
     expect(await screen.findByText('暂无最近打开')).toBeTruthy()
+  })
+
+  it('浏览器一直没有读到最近来源时可取消并重新选择', async () => {
+    const previousMode = api.mode
+    Object.assign(api, { mode: 'browser' })
+    try {
+      vi.spyOn(reqApi, 'listRecents').mockResolvedValue([
+        { id: 0, name: '卡住的书库', kind: 'directory' },
+        { id: 1, name: '另一本书', kind: 'file' },
+      ])
+      const open = vi.spyOn(reqApi, 'openRecent')
+        .mockReturnValueOnce(new Promise<boolean>(() => {}))
+        .mockResolvedValueOnce(false)
+      render(<AntdApp><RecentMenu /></AntdApp>)
+      fireEvent.click(screen.getByLabelText('最近打开'))
+      fireEvent.click(await screen.findByRole('button', { name: '卡住的书库' }))
+      const signal = open.mock.calls[0][1]
+
+      fireEvent.click(await screen.findByRole('button', { name: /取\s*消/ }))
+
+      expect(signal?.aborted).toBe(true)
+      fireEvent.click(await screen.findByRole('button', { name: '另一本书' }))
+      expect(open.mock.calls[1][0]).toBe(1)
+      await screen.findByRole('button', { name: '另一本书' })
+    } finally {
+      Object.assign(api, { mode: previousMode })
+    }
   })
 })

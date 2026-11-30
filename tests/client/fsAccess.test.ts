@@ -54,4 +54,23 @@ describe('readDirectory', () => {
     const entries = await readDirectory(root)
     expect(entries.map((e) => e.path)).toEqual(['a/b/c/deep.md'])
   })
+
+  it('扫描期间消失的文件和子目录不影响其余章节', async () => {
+    const root: DirHandleLike = {
+      kind: 'directory',
+      name: 'root',
+      async *entries() {
+        yield ['gone.md', {
+          kind: 'file', name: 'gone.md',
+          async getFile() { throw new DOMException('missing file', 'NotFoundError') },
+        }]
+        yield ['gone', {
+          kind: 'directory', name: 'gone',
+          async *entries() { throw new DOMException('missing directory', 'NotFoundError') },
+        }]
+        yield ['keep.md', fileHandle('keep.md', '# Keep')]
+      },
+    }
+    expect((await readDirectory(root)).map((e) => e.path)).toEqual(['keep.md'])
+  })
 })

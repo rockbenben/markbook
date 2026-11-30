@@ -45,13 +45,13 @@ export interface Backend {
   asset?(path: string): Promise<string | null>
 
   /** 浏览器模式:弹出系统目录选择器,选定后载入并返回新配置(取消返回 null)。 */
-  pickRoot?(onReading?: () => void): Promise<AppConfig | null>
+  pickRoot?(onReading?: () => void, signal?: AbortSignal): Promise<AppConfig | null>
   /** 浏览器模式:选单个文件(单文件拆章,可编辑);取消返回 null。 */
-  pickFile?(onReading?: () => void): Promise<AppConfig | null>
+  pickFile?(onReading?: () => void, signal?: AbortSignal): Promise<AppConfig | null>
   /** 浏览器上传降级(只读):用 <input webkitdirectory> 选到的 File[] 载入。 */
-  loadFiles?(files: File[]): Promise<AppConfig | null>
+  loadFiles?(files: File[], signal?: AbortSignal): Promise<AppConfig | null>
   /** 浏览器上传降级(只读):上传单个文件,按标题拆章。 */
-  loadSingleFile?(file: File): Promise<AppConfig | null>
+  loadSingleFile?(file: File, signal?: AbortSignal): Promise<AppConfig | null>
   /** 刷新后恢复最近一次来源;浏览器模式在后台尝试，手动选择优先。成功返回 true。 */
   restore?(): Promise<boolean>
   /** 浏览器模式:重新读取当前来源(目录 / 文件)以反映外部改动;上传快照无可重读则无操作。 */
@@ -61,7 +61,7 @@ export interface Backend {
   /** 最近打开过的来源列表(MRU),供「最近」快捷入口。 */
   listRecents?(): Promise<{ id: number; name: string; kind: string }[]>
   /** 用户手势触发:打开第 id 个最近来源(必要时重新授权);成功返回 true。 */
-  openRecent?(id: number): Promise<boolean>
+  openRecent?(id: number, signal?: AbortSignal): Promise<boolean>
   /** 从最近列表移除第 id 项。 */
   removeRecent?(id: number): Promise<void>
   /** 服务端模式返回真实下载 URL;浏览器模式返回 null(改用 exportToBlob)。 */

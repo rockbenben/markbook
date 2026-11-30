@@ -74,6 +74,39 @@ it('手动打开书库会丢弃迟到的后台恢复结果', async () => {
   expect(backend.canEdit).toBe(false)
 })
 
+it('读取失效的最近来源时保留当前书库', async () => {
+  const handle = {
+    name: 'gone', kind: 'directory',
+    async *entries() { throw new DOMException('missing directory', 'NotFoundError') },
+  }
+  vi.mocked(loadRecents).mockResolvedValue([{ name: handle.name, kind: handle.kind, handle }])
+  const backend = new BrowserBackend()
+  await backend.loadSample()
+  const chapters = await backend.chapters()
+
+  await expect(backend.openRecent(0)).resolves.toBe(false)
+  expect(await backend.chapters()).toEqual(chapters)
+})
+
+it('取消最近来源后忽略迟到的文件内容', async () => {
+  const getFile = mockSlowBook()
+  const backend = new BrowserBackend()
+  const controller = new AbortController()
+  const opening = backend.openRecent(0, controller.signal)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(getFile).toHaveBeenCalledOnce()
+  controller.abort()
+  await backend.loadSample()
+  const root = (await backend.getConfig()).root
+  const chapters = await backend.chapters()
+
+  await vi.advanceTimersByTimeAsync(6000)
+
+  await expect(opening).resolves.toBe(false)
+  expect(await backend.chapters()).toEqual(chapters)
+  expect((await backend.getConfig()).root).toBe(root)
+})
+
 it('正常恢复已保存的只读快照', async () => {
   vi.mocked(loadUploadSnapshot).mockResolvedValue({
     kind: 'file', name: 'snapshot.md', content: '# Snapshot chapter', mtime: 1,

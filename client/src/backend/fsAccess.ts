@@ -24,17 +24,26 @@ type EntryLike = FileHandleLike | DirHandleLike
  * 递归遍历目录句柄,收集所有 .md/.txt 文件为 FileEntry。
  * 相对路径以 `/` 分隔(与服务端目录模式一致);跳过隐藏项(以 `.` 开头)。
  */
-export async function readDirectory(dir: DirHandleLike, prefix = ''): Promise<FileEntry[]> {
+export async function readDirectory(dir: DirHandleLike, prefix = '', signal?: AbortSignal): Promise<FileEntry[]> {
   const out: FileEntry[] = []
+  signal?.throwIfAborted()
   for await (const [name, handle] of dir.entries()) {
+    signal?.throwIfAborted()
     if (isHidden(name)) continue
     const rel = prefix ? `${prefix}/${name}` : name
-    if (handle.kind === 'directory') {
-      out.push(...(await readDirectory(handle, rel)))
-    } else if (handle.kind === 'file' && isTextFile(name)) {
-      const file = await handle.getFile()
-      out.push({ path: rel, content: await file.text(), mtime: file.lastModified })
+    try {
+      if (handle.kind === 'directory') {
+        out.push(...(await readDirectory(handle, rel, signal)))
+      } else if (isTextFile(name)) {
+        const file = await handle.getFile()
+        signal?.throwIfAborted()
+        out.push({ path: rel, content: await file.text(), mtime: file.lastModified })
+      }
+    } catch (error) {
+      // 枚举后子项可能被外部移走。根目录错误和权限错误仍交给调用方。
+      if ((error as Error)?.name !== 'NotFoundError') throw error
     }
+    signal?.throwIfAborted()
   }
   // 稳定顺序:按相对路径排序,使每次读取顺序一致(最终展示顺序由 BrowserStore 按 sortMode 决定)。
   out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
@@ -69,9 +78,10 @@ export function uploadFolderName(files: UploadFile[]): string {
 }
 
 /** File[] → FileEntry[]:仅 .md/.txt,跳过隐藏项,路径去掉顶层文件夹段,按路径排序。 */
-export async function filesToEntries(files: UploadFile[]): Promise<FileEntry[]> {
+export async function filesToEntries(files: UploadFile[], signal?: AbortSignal): Promise<FileEntry[]> {
   const out: FileEntry[] = []
   for (const f of files) {
+    signal?.throwIfAborted()
     const raw = f.webkitRelativePath && f.webkitRelativePath.length ? f.webkitRelativePath : f.name
     const slash = raw.indexOf('/')
     const rel = slash === -1 ? raw : raw.slice(slash + 1) // 去掉顶层文件夹段
@@ -79,7 +89,11 @@ export async function filesToEntries(files: UploadFile[]): Promise<FileEntry[]> 
     if (segs.some((s) => s.startsWith('.'))) continue // 跳过隐藏目录/文件
     const name = segs[segs.length - 1]
     if (!isTextFile(name)) continue
-    out.push({ path: rel, content: await f.text(), mtime: f.lastModified })
+    try {
+      out.push({ path: rel, content: await f.text(), mtime: f.lastModified })
+    } catch (error) {
+      if ((error as Error)?.name !== 'NotFoundError') throw error
+    }
   }
   out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   return out

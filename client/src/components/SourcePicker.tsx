@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Spin, Typography } from 'antd'
 import { ArrowRightOutlined, CloseOutlined, FolderOutlined, FileTextOutlined, LockOutlined } from '@ant-design/icons'
 import { api } from '../api'
+import { abortable } from '../abortable'
 import { useStore } from '../store'
 import { supportsFsAccess, supportsFilePicker } from '../backend/fsAccess'
 import { fmt, LOCALE_TAG, type UIStrings } from '../i18n'
@@ -12,6 +13,7 @@ type Phase = 'selecting' | 'reading'
 function sourceErrorText(error: unknown, t: UIStrings, fallback: string): string {
   const e = error as { name?: string; body?: { error?: string } } | null
   if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') return t.localPermissionDenied
+  if (e?.name === 'NotFoundError') return t.cannotOpenReauth
   if (e?.body?.error === 'no_text_files') return t.noTextFiles
   if (e?.body?.error === 'unsupported_text_file') return t.unsupportedTextFile
   return fallback
@@ -39,6 +41,7 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
   const filePicker = supportsFilePicker()
   const uploadFolderRef = useRef<HTMLInputElement>(null)
   const uploadFileRef = useRef<HTMLInputElement>(null)
+  const opening = useRef<AbortController | null>(null)
 
   const refreshRecents = () => { void api.listRecents?.()?.then(setRecents).catch(() => {}) }
   useEffect(() => {
@@ -57,13 +60,16 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
   }, [])
 
   /** 打开来源的统一流程:fn 返回 null = 用户取消(不报错);成功后重取章节、广播 reset 并提示。 */
-  async function run(fn: () => Promise<string | null>, errMsg: string, initialPhase: Phase = 'reading') {
+  async function run(fn: (signal: AbortSignal) => Promise<string | null>, errMsg: string, initialPhase: Phase = 'reading') {
+    if (opening.current) return
+    const controller = new AbortController()
+    opening.current = controller
     onBusyChange?.(true)
     setPhase(initialPhase)
     setError(null)
     setCancelled(false)
     try {
-      const name = await fn()
+      const name = await abortable(controller.signal, () => fn(controller.signal))
       if (name === null) { setCancelled(true); return }
       const chapters = await api.chapters()
       setChapters(chapters)
@@ -74,28 +80,30 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
       if (onOpened) onOpened()
       else refreshRecents()
     } catch (error) {
-      setError(sourceErrorText(error, t, errMsg))
+      if (controller.signal.aborted) setCancelled(true)
+      else setError(sourceErrorText(error, t, errMsg))
     } finally {
+      opening.current = null
       setPhase(null)
       onBusyChange?.(false)
     }
   }
 
   const reading = () => setPhase('reading')
-  const pickFolder = () => run(async () => (await api.pickRoot?.(reading))?.root ?? null, t.readFolderFailed, 'selecting')
-  const pickFile = () => run(async () => (await api.pickFile?.(reading))?.root ?? null, t.readFileFailed, 'selecting')
+  const pickFolder = () => run(async (signal) => (await api.pickRoot?.(reading, signal))?.root ?? null, t.readFolderFailed, 'selecting')
+  const pickFile = () => run(async (signal) => (await api.pickFile?.(reading, signal))?.root ?? null, t.readFileFailed, 'selecting')
   const onFolderUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : []
     e.target.value = ''
-    if (files.length) void run(async () => (await api.loadFiles?.(files))?.root ?? null, t.readFolderFailed)
+    if (files.length) void run(async (signal) => (await api.loadFiles?.(files, signal))?.root ?? null, t.readFolderFailed)
   }
   const onFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
     e.target.value = ''
-    if (f) void run(async () => (await api.loadSingleFile?.(f))?.root ?? null, t.readFileFailed)
+    if (f) void run(async (signal) => (await api.loadSingleFile?.(f, signal))?.root ?? null, t.readFileFailed)
   }
-  const openRecent = (r: Recent) => run(async () => {
-    if (!await api.openRecent?.(r.id)) throw new Error()
+  const openRecent = (r: Recent) => run(async (signal) => {
+    if (!await api.openRecent?.(r.id, signal)) throw new Error()
     return r.name
   }, t.cannotOpenReauth)
   const removeRecent = (id: number) => { void api.removeRecent?.(id)?.then(refreshRecents).catch(() => setError(t.actionFailed)) }
@@ -131,7 +139,8 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
       {phase || cancelled ? (
         <div className="mb-source-status" role="status">
           {busy ? <Spin size="small" /> : null}
-          {phase === 'reading' ? t.localReading : phase === 'selecting' ? t.localSelecting : t.localCancelled}
+          <span>{phase === 'reading' ? t.localReading : phase === 'selecting' ? t.localSelecting : t.localCancelled}</span>
+          {phase === 'reading' ? <Button size="small" onClick={() => opening.current?.abort()}>{t.cancel}</Button> : null}
         </div>
       ) : null}
       {error ? <Alert type="error" showIcon message={error} /> : null}

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { App, Button, Empty, List, Popover, Spin, Tag, Typography } from 'antd'
 import { ClockCircleOutlined, FolderOutlined, FileTextOutlined, CloseOutlined } from '@ant-design/icons'
 import { api } from '../api'
+import { abortable } from '../abortable'
 import { useStore } from '../store'
 import { fmt, LOCALE_TAG } from '../i18n'
 
@@ -21,6 +22,7 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
   const [recents, setRecents] = useState<Recent[]>([])
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const opening = useRef<AbortController | null>(null)
 
   const refresh = () => { void api.listRecents?.()?.then(setRecents).catch(() => {}) }
   useEffect(() => {
@@ -32,9 +34,15 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
   }, [])
 
   const openRecent = async (recent: Recent) => {
+    if (opening.current) return
+    const controller = new AbortController()
+    opening.current = controller
     setBusy(true)
     try {
-      if (!await api.openRecent?.(recent.id)) throw new Error()
+      const opened = api.mode === 'browser'
+        ? await abortable(controller.signal, async () => api.openRecent?.(recent.id, controller.signal))
+        : await api.openRecent?.(recent.id)
+      if (!opened) throw new Error()
       if (api.mode === 'browser') {
         const chapters = await api.chapters()
         setChapters(chapters)
@@ -46,8 +54,11 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
       refresh()
       setOpen(false)
     } catch {
-      void message.error(api.mode === 'browser' ? t.cannotOpenReauth : t.openFailed)
-    } finally { setBusy(false) }
+      if (!controller.signal.aborted) void message.error(api.mode === 'browser' ? t.cannotOpenReauth : t.openFailed)
+    } finally {
+      opening.current = null
+      setBusy(false)
+    }
   }
   const remove = (id: number) => { void api.removeRecent?.(id)?.then(refresh).catch(() => message.error(t.actionFailed)) }
 
@@ -55,7 +66,11 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
   if (!api.listRecents) return null
 
   const content = busy ? (
-    <div className="mb-source-status" role="status"><Spin size="small" />{t.localReading}</div>
+    <div className="mb-source-status" role="status">
+      <Spin size="small" />
+      <span>{t.localReading}</span>
+      {api.mode === 'browser' ? <Button size="small" onClick={() => opening.current?.abort()}>{t.cancel}</Button> : null}
+    </div>
   ) : recents.length === 0 ? (
     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t.noRecent} style={{ margin: '8px 0' }} />
   ) : (

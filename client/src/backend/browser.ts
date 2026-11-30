@@ -132,7 +132,7 @@ export class BrowserBackend implements Backend {
 
   // ── 选择来源 ──
   /** 选目录(FS Access,可编辑)。 */
-  async pickRoot(onReading?: () => void): Promise<AppConfig | null> {
+  async pickRoot(onReading?: () => void, signal?: AbortSignal): Promise<AppConfig | null> {
     const picker = (globalThis as { showDirectoryPicker?: () => Promise<RootHandle> }).showDirectoryPicker
     if (!supportsFsAccess() || !picker) return null
     let handle: RootHandle
@@ -140,9 +140,11 @@ export class BrowserBackend implements Backend {
       if ((err as Error)?.name === 'AbortError') return null
       throw err
     }
+    signal?.throwIfAborted()
     this.restoreController.abort()
     onReading?.()
-    const entries = await readDirectory(handle)
+    const entries = await readDirectory(handle, '', signal)
+    signal?.throwIfAborted()
     requireTextEntries(entries)
     this.loadEntries(handle, entries)
     void saveRecent(handle, handle.name, 'directory')
@@ -150,7 +152,7 @@ export class BrowserBackend implements Backend {
     return saveBrowserConfig({ root: handle.name })
   }
   /** 选单个文件(FS Access,可编辑)。 */
-  async pickFile(onReading?: () => void): Promise<AppConfig | null> {
+  async pickFile(onReading?: () => void, signal?: AbortSignal): Promise<AppConfig | null> {
     const picker = (globalThis as { showOpenFilePicker?: (o?: unknown) => Promise<FileHandleRW[]> }).showOpenFilePicker
     if (!picker) return null
     let handles: FileHandleRW[]
@@ -166,18 +168,22 @@ export class BrowserBackend implements Backend {
     const fh = handles[0]
     if (!fh) return null
     requireTextFile(fh.name)
+    signal?.throwIfAborted()
     this.restoreController.abort()
     onReading?.()
     const { content, mtime } = await readFileHandle(fh)
+    signal?.throwIfAborted()
     this.openSingle(fh, content, fh.name, mtime)
     void saveRecent(fh, fh.name, 'file')
     void clearUploadSnapshot()
     return saveBrowserConfig({ root: fh.name })
   }
   /** 上传文件夹(只读)。 */
-  async loadFiles(files: File[]): Promise<AppConfig> {
+  async loadFiles(files: File[], signal?: AbortSignal): Promise<AppConfig> {
+    signal?.throwIfAborted()
     this.restoreController.abort()
-    const entries = await filesToEntries(files)
+    const entries = await filesToEntries(files, signal)
+    signal?.throwIfAborted()
     requireTextEntries(entries)
     const name = uploadFolderName(files) || TABLES[loadLang()].uploadedSuffix
     this.loadEntries(null, entries)
@@ -186,10 +192,12 @@ export class BrowserBackend implements Backend {
     return saveBrowserConfig({ root: name })
   }
   /** 上传单个文件(只读)。 */
-  async loadSingleFile(file: File): Promise<AppConfig> {
+  async loadSingleFile(file: File, signal?: AbortSignal): Promise<AppConfig> {
     requireTextFile(file.name)
+    signal?.throwIfAborted()
     this.restoreController.abort()
     const content = await file.text()
+    signal?.throwIfAborted()
     this.openSingle(null, content, file.name, file.lastModified)
     void saveUploadSnapshot({ kind: 'file', name: file.name, content, mtime: file.lastModified })
     return saveBrowserConfig({ root: file.name })
@@ -224,8 +232,9 @@ export class BrowserBackend implements Backend {
       saveBrowserConfig({ root: fh.name }) // 与目录分支对称:回填 root(localStorage 被清但句柄尚存时仍正确)
     } else {
       const dh = handle as unknown as RootHandle
-      const entries = await readDirectory(dh)
+      const entries = await readDirectory(dh, '', signal)
       signal?.throwIfAborted()
+      requireTextEntries(entries)
       this.loadEntries(dh, entries)
       saveBrowserConfig({ root: dh.name })
     }
@@ -273,15 +282,19 @@ export class BrowserBackend implements Backend {
   }
 
   /** 用户手势触发:打开第 id 个最近来源(必要时重新申请权限),成功则置顶并载入。 */
-  async openRecent(id: number): Promise<boolean> {
+  async openRecent(id: number, signal?: AbortSignal): Promise<boolean> {
     try {
+      signal?.throwIfAborted()
       const e = (await loadRecents())[id]
+      signal?.throwIfAborted()
       if (!e) return false
       const h = e.handle as { requestPermission?: (o: { mode: string }) => Promise<string> }
       const rq = h.requestPermission
       if (rq && (await rq.call(h, { mode: 'read' })) !== 'granted') return false
+      signal?.throwIfAborted()
       this.restoreController.abort()
-      await this.openFromHandle(e.handle as { kind?: string; name?: string })
+      await this.openFromHandle(e.handle as { kind?: string; name?: string }, signal)
+      signal?.throwIfAborted()
       void saveRecent(e.handle, e.name, e.kind) // 置顶
       void clearUploadSnapshot()
       return true
