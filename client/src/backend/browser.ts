@@ -12,7 +12,7 @@ import {
   type DirHandleLike, type WritableDirHandleLike, type FileHandleRW,
 } from './fsAccess'
 import { loadBrowserConfig, saveBrowserConfig } from './browserConfig'
-import { loadRecents, saveRecent, removeRecent, saveUploadSnapshot, loadUploadSnapshot, clearUploadSnapshot, type RecentEntry } from './idbHandle'
+import { clearLegacyRecents, loadRecents, saveRecent, removeRecent, saveUploadSnapshot, loadUploadSnapshot, clearUploadSnapshot, type RecentEntry } from './idbHandle'
 import { safeBaseName, uniqueName, renameFileTarget, rewriteHeadingTitle } from '../../../core/naming'
 import { escapeRegExp, countMatches } from '../../../core/regex'
 import { tidyText, type TidyOptions } from '../../../core/tidy'
@@ -253,7 +253,10 @@ export class BrowserBackend implements Backend {
     const { signal } = this.restoreController
     try {
       signal.throwIfAborted()
-      const snap = await loadUploadSnapshot()
+      // 先发起快照读取，旧历史的后台清理不占用它的事务顺序。
+      const snapshot = loadUploadSnapshot()
+      clearLegacyRecents()
+      const snap = await snapshot
       signal.throwIfAborted()
       // 当前来源是只读快照时，避免较早的已授权句柄覆盖它。
       if (!snap || snap.name !== loadBrowserConfig().root) {

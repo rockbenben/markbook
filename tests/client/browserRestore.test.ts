@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { BrowserBackend } from '../../client/src/backend/browser'
-import { loadRecents, loadUploadSnapshot, removeRecent, saveRecent, saveUploadSnapshot } from '../../client/src/backend/idbHandle'
+import { clearLegacyRecents, loadRecents, loadUploadSnapshot, removeRecent, saveRecent, saveUploadSnapshot } from '../../client/src/backend/idbHandle'
 
 vi.mock('../../client/src/backend/idbHandle', () => ({
+  clearLegacyRecents: vi.fn(),
   loadRecents: vi.fn(),
   loadUploadSnapshot: vi.fn(),
   saveUploadSnapshot: vi.fn(),
@@ -154,5 +155,6 @@ it('正常恢复已保存的只读快照', async () => {
   const backend = new BrowserBackend()
 
   await expect(backend.restore()).resolves.toBe(true)
+  expect(clearLegacyRecents).toHaveBeenCalledOnce()
   expect((await backend.chapters()).map((chapter) => chapter.title)).toEqual(['Snapshot chapter'])
 })

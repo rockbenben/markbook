@@ -1,4 +1,4 @@
-// 旧库的 recents 数组保留为只读来源。新库逐条存句柄，增删时无需重新序列化其他旧句柄。
+// 最近记录逐条保存到独立数据库。旧库仍用于只读上传快照。
 const DB_NAME = 'markbook'
 const RECENTS_DB = 'markbook-recents'
 const STORE = 'handles'
@@ -6,9 +6,7 @@ const LEGACY_KEY = 'recents'
 const ENTRY_PREFIX = 'recent:'
 const CAP = 8
 
-type StoredSource = { name: string; kind: string; handle: unknown; openedAt?: number }
-export interface RecentEntry extends StoredSource { key: string }
-type RemovedSource = { key: string; removed: true }
+export interface RecentEntry { key: string; name: string; kind: string; handle: unknown; openedAt?: number }
 
 function openDb(database: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -52,40 +50,19 @@ function withStore<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
   })
 }
 
-function readLegacyRecents(): Promise<RecentEntry[]> {
-  // 单独限制旧数据库的等待时间，旧库无响应时仍可显示已经保存的新来源。
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve([]), 1500)
-    void withStore<StoredSource[] | undefined>('readonly', (s) => s.get(LEGACY_KEY)).then((list) => {
-      resolve(Array.isArray(list) ? list.flatMap((source, index) =>
-        typeof source?.name === 'string' && typeof source.kind === 'string' ? [{
-          ...source,
-          key: 'legacy:' + JSON.stringify([index, source.name, source.kind, source.openedAt]),
-        }] : [],
-      ) : [])
-    }, () => resolve([])).finally(() => clearTimeout(timer))
-  })
+/** 启动时删掉旧版整批记录和过渡标记。按键删除，无需读出可能失效的句柄。 */
+export function clearLegacyRecents(): void {
+  void withStore('readwrite', (store) => store.delete(LEGACY_KEY)).catch(() => {})
+  void withStore('readwrite', (store) => store.delete(IDBKeyRange.bound('legacy:', 'legacy:\uffff')), RECENTS_DB).catch(() => {})
 }
 
-/** 新记录按键的时间顺序置顶，其余旧记录沿用原顺序。 */
+/** 最近来源只读逐条保存的记录，按键的时间顺序置顶。 */
 export async function loadRecents(): Promise<RecentEntry[]> {
-  const [records, legacy] = await Promise.all([
-    withStore<(RecentEntry | RemovedSource)[]>('readonly', (s) => s.getAll(), RECENTS_DB)
-      .catch((): (RecentEntry | RemovedSource)[] => []),
-    readLegacyRecents(),
-  ])
-  const hidden = new Set(records.filter((record) => 'removed' in record).map((record) => record.key))
-  const recent = records.filter((record): record is RecentEntry => !('removed' in record)).reverse()
-  return [...recent, ...legacy.filter((source) => !hidden.has(source.key))].slice(0, CAP)
-}
-
-function removeSource(store: IDBObjectStore, key: string): void {
-  if (key.startsWith(ENTRY_PREFIX)) {
-    store.delete(key)
-    return
-  }
-  // 旧记录留在原数组中，用独立标记隐藏。增删其他来源时无需重写整个旧数组。
-  store.put({ key, removed: true } satisfies RemovedSource, key)
+  try {
+    const recent = await withStore<RecentEntry[]>('readonly',
+      (store) => store.getAll(IDBKeyRange.bound(ENTRY_PREFIX, ENTRY_PREFIX + '\uffff')), RECENTS_DB)
+    return recent.reverse().slice(0, CAP)
+  } catch { return [] }
 }
 
 /** 先提交本次打开。其他句柄的同源比较可以慢，但不能挡住写入。 */
@@ -100,7 +77,7 @@ export async function saveRecent(handle: unknown, name: string, kind: string, pr
       const key = ENTRY_PREFIX + order + ':' + crypto.randomUUID()
       const entry = { key, name, kind, handle, openedAt }
       store.put(entry, key)
-      if (previousKey) removeSource(store, previousKey)
+      if (previousKey) store.delete(previousKey)
       const kept = existing.filter((item) => item !== previousKey)
       for (const old of kept.slice(0, Math.max(0, kept.length + 1 - CAP))) store.delete(old)
       setResult(entry)
@@ -110,15 +87,14 @@ export async function saveRecent(handle: unknown, name: string, kind: string, pr
   if (previousKey) return
   // 同名来源可能是不同目录，只有浏览器确认是同一个句柄时才去重。
   void loadRecents().then((list) => Promise.allSettled(list
-    .filter((other) => other.key !== source.key && other.name === name && other.kind === kind
-      && (!other.key.startsWith(ENTRY_PREFIX) || other.key < source.key))
+    .filter((other) => other.key < source.key && other.name === name && other.kind === kind)
     .map(async (other) => {
       const candidate = handle as { isSameEntry?: (entry: unknown) => Promise<boolean> }
       if (!await candidate.isSameEntry?.(other.handle)) return
       // 比较期间源项可能已被移除或被更新的一次打开替换。
       await transact<void>(RECENTS_DB, 'readwrite', (store) => {
         const saved = store.getKey(source.key)
-        saved.onsuccess = () => { if (saved.result) removeSource(store, other.key) }
+        saved.onsuccess = () => { if (saved.result) store.delete(other.key) }
       })
       window.dispatchEvent(new Event('cv:recents'))
     }))).catch(() => {})
@@ -126,7 +102,7 @@ export async function saveRecent(handle: unknown, name: string, kind: string, pr
 
 /** 按所点击条目的身份移除，即使其他入口刷新了列表，索引变化也不会误删。 */
 export async function removeRecent(key: string): Promise<void> {
-  await transact<void>(RECENTS_DB, 'readwrite', (store) => removeSource(store, key))
+  await withStore('readwrite', (store) => store.delete(key), RECENTS_DB)
   window.dispatchEvent(new Event('cv:recents'))
 }
 
