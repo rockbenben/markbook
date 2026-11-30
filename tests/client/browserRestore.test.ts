@@ -131,10 +131,13 @@ it('点击最近记录时立即用该条记录的句柄申请授权', async () =
   await backend.listRecents()
   stored.mockReturnValue(new Promise(() => {}))
 
-  const opening = backend.openRecent(source)
+  const onReading = vi.fn()
+  const opening = backend.openRecent(source, undefined, onReading)
 
   expect(requestPermission).toHaveBeenCalledWith({ mode: 'read' })
+  expect(onReading).not.toHaveBeenCalled()
   await expect(opening).resolves.toBe(true)
+  expect(onReading).toHaveBeenCalledOnce()
   expect((await backend.chapters()).map((chapter) => chapter.title)).toEqual(['Reopened chapter'])
 })
 

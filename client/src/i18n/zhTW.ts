@@ -50,6 +50,7 @@ export const zhTW: UIStrings = {
   folderPreferences: "資料夾的章節設定",
   folderPreferencesHint: "點「套用」儲存。排序和標題規則只用於資料夾書庫；單一檔案按原文順序和標題分章。",
   localSelecting: "等待選擇本機檔案或資料夾…",
+  localAuthorizing: "正在等待瀏覽器授權，請查看網址列旁的提示。",
   localReading: "正在讀取本機檔案…",
   localOpened: "已開啟「{name}」，共 {count} 章",
   localOpenedReadOnly: "已以唯讀方式開啟「{name}」，共 {count} 章",

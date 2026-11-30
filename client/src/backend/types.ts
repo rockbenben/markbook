@@ -70,7 +70,7 @@ export interface Backend {
   /** 最近打开过的来源列表(MRU),供「最近」快捷入口。 */
   listRecents?(): Promise<RecentSource[]>
   /** 用户手势触发:打开 listRecents 返回的对应条目(必要时重新授权);成功返回 true。 */
-  openRecent?(source: RecentSource, signal?: AbortSignal): Promise<boolean>
+  openRecent?(source: RecentSource, signal?: AbortSignal, onReading?: () => void): Promise<boolean>
   /** 从最近列表移除第 id 项。 */
   removeRecent?(id: number): Promise<void>
   /** 服务端模式返回真实下载 URL;浏览器模式返回 null(改用 exportToBlob)。 */

@@ -79,6 +79,7 @@ describe('RecentMenu(顶栏最近打开)', () => {
       fireEvent.click(screen.getByLabelText('最近打开'))
       fireEvent.click(await screen.findByRole('button', { name: '卡住的书库' }))
       const signal = open.mock.calls[0][1]
+      expect(await screen.findByText('正在等待浏览器授权，请查看地址栏旁的提示。')).toBeTruthy()
 
       fireEvent.click(await screen.findByRole('button', { name: /取\s*消/ }))
 

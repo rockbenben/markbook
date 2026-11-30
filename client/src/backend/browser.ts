@@ -289,7 +289,7 @@ export class BrowserBackend implements Backend {
   }
 
   /** 用户手势触发:打开对应句柄，成功后置顶。 */
-  async openRecent(source: RecentSource, signal?: AbortSignal): Promise<boolean> {
+  async openRecent(source: RecentSource, signal?: AbortSignal, onReading?: () => void): Promise<boolean> {
     try {
       signal?.throwIfAborted()
       const e = this.recentEntries.get(source)
@@ -300,6 +300,7 @@ export class BrowserBackend implements Backend {
       if (rq && (await rq.call(h, { mode: 'read' })) !== 'granted') return false
       signal?.throwIfAborted()
       this.restoreController.abort()
+      onReading?.()
       await this.openFromHandle(e.handle as { kind?: string; name?: string }, signal)
       signal?.throwIfAborted()
       void saveRecent(e.handle, e.name, e.kind) // 置顶

@@ -9,7 +9,7 @@ import { fmt, LOCALE_TAG, type UIStrings } from '../i18n'
 import type { RecentSource } from '../backend/types'
 import { RecentSources } from './RecentSources'
 
-type Phase = 'selecting' | 'reading'
+type Phase = 'selecting' | 'authorizing' | 'reading'
 
 function sourceErrorText(error: unknown, t: UIStrings, fallback: string): string {
   const e = error as { name?: string; body?: { error?: string } } | null
@@ -37,6 +37,9 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
   const [phase, setPhase] = useState<Phase | null>(null)
   const [cancelled, setCancelled] = useState(false)
   const busy = phase !== null
+  const statusText = phase === null ? t.localCancelled : {
+    selecting: t.localSelecting, authorizing: t.localAuthorizing, reading: t.localReading,
+  }[phase]
   const [error, setError] = useState<string | null>(null)
   const fsAccess = supportsFsAccess()
   const filePicker = supportsFilePicker()
@@ -104,9 +107,9 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
     if (f) void run(async (signal) => (await api.loadSingleFile?.(f, signal))?.root ?? null, t.readFileFailed)
   }
   const openRecent = (r: RecentSource) => run(async (signal) => {
-    if (!await api.openRecent?.(r, signal)) throw new Error()
+    if (!await api.openRecent?.(r, signal, reading)) throw new Error()
     return r.name
-  }, t.cannotOpenReauth)
+  }, t.cannotOpenReauth, 'authorizing')
   const removeRecent = (id: number) => { void api.removeRecent?.(id)?.then(refreshRecents).catch(() => setError(t.actionFailed)) }
   const openSample = () => run(async () => { await api.loadSample?.(); return t.sampleTitle }, t.loadSampleFailed)
 
@@ -140,8 +143,8 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
       {phase || cancelled ? (
         <div className="mb-source-status" role="status">
           {busy ? <Spin size="small" /> : null}
-          <span>{phase === 'reading' ? t.localReading : phase === 'selecting' ? t.localSelecting : t.localCancelled}</span>
-          {phase === 'reading' ? <Button size="small" onClick={() => opening.current?.abort()}>{t.cancel}</Button> : null}
+          <span>{statusText}</span>
+          {busy && phase !== 'selecting' ? <Button size="small" onClick={() => opening.current?.abort()}>{t.cancel}</Button> : null}
         </div>
       ) : null}
       {error ? <Alert type="error" showIcon message={error} /> : null}

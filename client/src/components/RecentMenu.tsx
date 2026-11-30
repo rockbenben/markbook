@@ -22,7 +22,7 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
   const root = useStore((s) => s.root)
   const [recents, setRecents] = useState<RecentSource[]>([])
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [phase, setPhase] = useState<'authorizing' | 'reading' | null>(null)
   const opening = useRef<AbortController | null>(null)
 
   const refresh = () => { void api.listRecents?.()?.then(setRecents).catch(() => {}) }
@@ -38,10 +38,10 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
     if (opening.current) return
     const controller = new AbortController()
     opening.current = controller
-    setBusy(true)
+    setPhase(api.mode === 'browser' ? 'authorizing' : 'reading')
     try {
       const opened = api.mode === 'browser'
-        ? await abortable(controller.signal, async () => api.openRecent?.(recent, controller.signal))
+        ? await abortable(controller.signal, async () => api.openRecent?.(recent, controller.signal, () => setPhase('reading')))
         : await api.openRecent?.(recent)
       if (!opened) throw new Error()
       if (api.mode === 'browser') {
@@ -58,7 +58,7 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
       if (!controller.signal.aborted) void message.error(api.mode === 'browser' ? t.cannotOpenReauth : t.openFailed)
     } finally {
       opening.current = null
-      setBusy(false)
+      setPhase(null)
     }
   }
   const remove = (id: number) => { void api.removeRecent?.(id)?.then(refresh).catch(() => message.error(t.actionFailed)) }
@@ -68,10 +68,10 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
   // 网页版同名句柄不提供路径，只有唯一匹配时才能标记当前来源。
   const current = recents.filter((r) => r.path ? r.path === root : api.canEdit && r.name === root)
 
-  const content = busy ? (
+  const content = phase ? (
     <div className="mb-source-status" role="status">
       <Spin size="small" />
-      <span>{t.localReading}</span>
+      <span>{phase === 'authorizing' ? t.localAuthorizing : t.localReading}</span>
       {api.mode === 'browser' ? <Button size="small" onClick={() => opening.current?.abort()}>{t.cancel}</Button> : null}
     </div>
   ) : recents.length === 0 ? (
