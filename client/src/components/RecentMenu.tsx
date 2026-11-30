@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { App, Button, Empty, Popover, Spin, Typography } from 'antd'
 import { ClockCircleOutlined } from '@ant-design/icons'
 import { api } from '../api'
@@ -6,7 +6,7 @@ import { abortable } from '../abortable'
 import { useStore } from '../store'
 import { fmt, LOCALE_TAG } from '../i18n'
 import type { RecentSource } from '../backend/types'
-import { RecentSources } from './RecentSources'
+import { RecentSources, useRecentSources } from './RecentSources'
 
 /**
  * 顶栏「最近打开」快捷入口:列出最近来源,点选切换、× 移除。两端共用——
@@ -20,19 +20,10 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
   const lang = useStore((s) => s.lang)
   const setChapters = useStore((s) => s.setChapters)
   const root = useStore((s) => s.root)
-  const [recents, setRecents] = useState<RecentSource[]>([])
+  const { recents, refresh } = useRecentSources()
   const [open, setOpen] = useState(false)
   const [phase, setPhase] = useState<'authorizing' | 'reading' | null>(null)
   const opening = useRef<AbortController | null>(null)
-
-  const refresh = () => { void api.listRecents?.()?.then(setRecents).catch(() => {}) }
-  useEffect(() => {
-    refresh()
-    // 切库(WS reset / 静态重载)后刷新列表,使「当前」标记与置顶顺序跟上。
-    const h = () => refresh()
-    window.addEventListener('cv:reset', h)
-    return () => window.removeEventListener('cv:reset', h)
-  }, [])
 
   const openRecent = async (recent: RecentSource) => {
     if (opening.current) return
@@ -61,7 +52,7 @@ export function RecentMenu({ quiet }: { quiet?: boolean }) {
       setPhase(null)
     }
   }
-  const remove = (id: number) => { void api.removeRecent?.(id)?.then(refresh).catch(() => message.error(t.actionFailed)) }
+  const remove = (source: RecentSource) => { void api.removeRecent?.(source)?.then(refresh).catch(() => message.error(t.actionFailed)) }
 
   // 后端未实现「最近」能力时不渲染(理论上两端都已实现)。
   if (!api.listRecents) return null

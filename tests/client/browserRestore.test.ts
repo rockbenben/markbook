@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { BrowserBackend } from '../../client/src/backend/browser'
-import { loadRecents, loadUploadSnapshot, saveUploadSnapshot } from '../../client/src/backend/idbHandle'
+import { loadRecents, loadUploadSnapshot, removeRecent, saveRecent, saveUploadSnapshot } from '../../client/src/backend/idbHandle'
 
 vi.mock('../../client/src/backend/idbHandle', () => ({
   loadRecents: vi.fn(),
   loadUploadSnapshot: vi.fn(),
   saveUploadSnapshot: vi.fn(),
   saveRecent: vi.fn(),
+  removeRecent: vi.fn(),
   clearUploadSnapshot: vi.fn(),
 }))
 
@@ -15,6 +16,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.useFakeTimers()
   vi.mocked(loadUploadSnapshot).mockResolvedValue(null)
+  vi.mocked(saveRecent).mockResolvedValue(undefined)
 })
 afterEach(() => { vi.useRealTimers() })
 
@@ -37,7 +39,7 @@ function mockSlowBook() {
     setTimeout(() => resolve({ lastModified: 1, text: async () => '# Late chapter' }), 6000)
   }))
   const handle = { kind: 'file', name: 'late.md', getFile }
-  vi.mocked(loadRecents).mockResolvedValue([{ name: handle.name, kind: handle.kind, handle }])
+  vi.mocked(loadRecents).mockResolvedValue([{ key: 'late', name: handle.name, kind: handle.kind, handle }])
   return getFile
 }
 
@@ -81,7 +83,7 @@ it('读取失效的最近来源时保留当前书库', async () => {
     name: 'gone', kind: 'directory',
     async *entries() { throw new DOMException('missing directory', 'NotFoundError') },
   }
-  vi.mocked(loadRecents).mockResolvedValue([{ name: handle.name, kind: handle.kind, handle }])
+  vi.mocked(loadRecents).mockResolvedValue([{ key: 'gone', name: handle.name, kind: handle.kind, handle }])
   const backend = new BrowserBackend()
   await backend.loadSample()
   const chapters = await backend.chapters()
@@ -123,11 +125,11 @@ it('点击最近记录时立即用该条记录的句柄申请授权', async () =
     },
   }
   const stored = vi.mocked(loadRecents)
-  stored.mockResolvedValueOnce([{ name: handle.name, kind: handle.kind, handle }])
+  stored.mockResolvedValueOnce([{ key: 'notes', name: handle.name, kind: handle.kind, handle }])
   const backend = new BrowserBackend()
   const [source] = await backend.listRecents()
   // 其他入口可能已刷新列表，但首屏仍持有旧列表中的这一行。
-  stored.mockResolvedValueOnce([{ name: 'other', kind: 'directory', handle: {} }])
+  stored.mockResolvedValueOnce([{ key: 'other', name: 'other', kind: 'directory', handle: {} }])
   await backend.listRecents()
   stored.mockReturnValue(new Promise(() => {}))
 
@@ -139,6 +141,9 @@ it('点击最近记录时立即用该条记录的句柄申请授权', async () =
   await expect(opening).resolves.toBe(true)
   expect(onReading).toHaveBeenCalledOnce()
   expect((await backend.chapters()).map((chapter) => chapter.title)).toEqual(['Reopened chapter'])
+  expect(saveRecent).toHaveBeenCalledWith(handle, 'notes', 'directory', 'notes')
+  await backend.removeRecent(source)
+  expect(removeRecent).toHaveBeenCalledWith('notes')
 })
 
 it('正常恢复已保存的只读快照', async () => {

@@ -40,6 +40,12 @@ function requireTextFile(name: string): void {
   if (!isTextFile(name)) throw badRequest('unsupported_text_file', TABLES[loadLang()].unsupportedTextFile)
 }
 
+function rememberRecent(handle: unknown, name: string, kind: string, previousKey?: string): void {
+  void saveRecent(handle, name, kind, previousKey).catch((error) => {
+    console.warn('[MarkBook] Could not save recent source', error)
+  })
+}
+
 export class BrowserBackend implements Backend {
   readonly mode = 'browser' as const
   readonly canExport = true
@@ -149,7 +155,7 @@ export class BrowserBackend implements Backend {
     signal?.throwIfAborted()
     requireTextEntries(entries)
     this.loadEntries(handle, entries)
-    void saveRecent(handle, handle.name, 'directory')
+    rememberRecent(handle, handle.name, 'directory')
     void clearUploadSnapshot() // 改用可持久化句柄,清掉只读上传快照
     return saveBrowserConfig({ root: handle.name })
   }
@@ -176,7 +182,7 @@ export class BrowserBackend implements Backend {
     const { content, mtime } = await readFileHandle(fh)
     signal?.throwIfAborted()
     this.openSingle(fh, content, fh.name, mtime)
-    void saveRecent(fh, fh.name, 'file')
+    rememberRecent(fh, fh.name, 'file')
     void clearUploadSnapshot()
     return saveBrowserConfig({ root: fh.name })
   }
@@ -303,7 +309,7 @@ export class BrowserBackend implements Backend {
       onReading?.()
       await this.openFromHandle(e.handle as { kind?: string; name?: string }, signal)
       signal?.throwIfAborted()
-      void saveRecent(e.handle, e.name, e.kind) // 置顶
+      rememberRecent(e.handle, e.name, e.kind, e.key)
       void clearUploadSnapshot()
       return true
     } catch {
@@ -311,8 +317,11 @@ export class BrowserBackend implements Backend {
     }
   }
 
-  /** 从最近列表移除第 id 项。 */
-  async removeRecent(id: number): Promise<void> { await removeRecent(id) }
+  /** 用该行绑定的存储键移除记录。 */
+  async removeRecent(source: RecentSource): Promise<void> {
+    const entry = this.recentEntries.get(source)
+    if (entry) await removeRecent(entry.key)
+  }
 
   // ── 编辑(突变)──
   async save(id: string, content: string, baseMtime: number): Promise<RawResponse> {

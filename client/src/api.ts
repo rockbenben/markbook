@@ -118,8 +118,8 @@ const serverApi: Backend = {
     if (!root || !(loadBrowserConfig().recentRoots ?? []).includes(root)) return false
     try { await putConfig({ root }); return true } catch { return false } // 路径已不可用:保持当前库
   },
-  removeRecent: async (id) => {
-    const recentRoots = (loadBrowserConfig().recentRoots ?? []).filter((_, i) => i !== id)
+  removeRecent: async ({ path }) => {
+    const recentRoots = (loadBrowserConfig().recentRoots ?? []).filter((root) => root !== path)
     saveBrowserConfig({ recentRoots })
   },
   // 刷新/重开后:把本浏览器记住的来源重新下发给服务端(令其扫描上次的文件夹)。

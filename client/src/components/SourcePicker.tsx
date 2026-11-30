@@ -7,7 +7,7 @@ import { useStore } from '../store'
 import { supportsFsAccess, supportsFilePicker } from '../backend/fsAccess'
 import { fmt, LOCALE_TAG, type UIStrings } from '../i18n'
 import type { RecentSource } from '../backend/types'
-import { RecentSources } from './RecentSources'
+import { RecentSources, useRecentSources } from './RecentSources'
 
 type Phase = 'selecting' | 'authorizing' | 'reading'
 
@@ -33,7 +33,7 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
   const t = useStore((s) => s.t)
   const lang = useStore((s) => s.lang)
   const setChapters = useStore((s) => s.setChapters)
-  const [recents, setRecents] = useState<RecentSource[]>([])
+  const { recents, refresh: refreshRecents } = useRecentSources()
   const [phase, setPhase] = useState<Phase | null>(null)
   const [cancelled, setCancelled] = useState(false)
   const busy = phase !== null
@@ -47,9 +47,7 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
   const uploadFileRef = useRef<HTMLInputElement>(null)
   const opening = useRef<AbortController | null>(null)
 
-  const refreshRecents = () => { void api.listRecents?.()?.then(setRecents).catch(() => {}) }
   useEffect(() => {
-    refreshRecents()
     const folder = uploadFolderRef.current
     const file = uploadFileRef.current
     // 系统文件选择框被取消时不触发 change:单独听 cancel,否则状态行给不出「已取消」。
@@ -110,7 +108,7 @@ export function SourcePicker({ onOpened, onBusyChange, compact }: {
     if (!await api.openRecent?.(r, signal, reading)) throw new Error()
     return r.name
   }, t.cannotOpenReauth, 'authorizing')
-  const removeRecent = (id: number) => { void api.removeRecent?.(id)?.then(refreshRecents).catch(() => setError(t.actionFailed)) }
+  const removeRecent = (source: RecentSource) => { void api.removeRecent?.(source)?.then(refreshRecents).catch(() => setError(t.actionFailed)) }
   const openSample = () => run(async () => { await api.loadSample?.(); return t.sampleTitle }, t.loadSampleFailed)
 
   return (

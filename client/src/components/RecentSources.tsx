@@ -1,13 +1,37 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Tag, Tooltip } from 'antd'
 import { CloseOutlined, FileTextOutlined, FolderOutlined } from '@ant-design/icons'
+import { api } from '../api'
 import type { RecentSource } from '../backend/types'
 import { LOCALE_TAG } from '../i18n'
 import { useStore } from '../store'
 
+export function useRecentSources() {
+  const [recents, setRecents] = useState<RecentSource[]>([])
+  const revision = useRef(0)
+  const refresh = useCallback(() => {
+    const current = ++revision.current
+    void api.listRecents?.()?.then((sources) => {
+      if (revision.current === current) setRecents(sources)
+    }).catch(() => {})
+  }, [])
+  useEffect(() => {
+    refresh()
+    window.addEventListener('cv:reset', refresh)
+    window.addEventListener('cv:recents', refresh)
+    return () => {
+      revision.current++
+      window.removeEventListener('cv:reset', refresh)
+      window.removeEventListener('cv:recents', refresh)
+    }
+  }, [refresh])
+  return { recents, refresh }
+}
+
 interface RecentSourcesProps {
   sources: RecentSource[]
   onOpen: (source: RecentSource) => void
-  onRemove: (id: number) => void
+  onRemove: (source: RecentSource) => void
   currentId?: number
   disabled?: boolean
 }
@@ -40,7 +64,7 @@ export function RecentSources({ sources, onOpen, onRemove, currentId, disabled }
               </button>
             </Tooltip>
             {id === currentId ? <Tag color="success" style={{ marginInlineEnd: 0 }}>{t.current}</Tag> : null}
-            <Button type="text" size="small" disabled={disabled} icon={<CloseOutlined />} aria-label={t.remove} onClick={() => onRemove(id)} />
+            <Button type="text" size="small" disabled={disabled} icon={<CloseOutlined />} aria-label={t.remove} onClick={() => onRemove(source)} />
           </li>
         )
       })}

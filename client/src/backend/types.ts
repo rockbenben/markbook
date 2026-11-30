@@ -71,8 +71,8 @@ export interface Backend {
   listRecents?(): Promise<RecentSource[]>
   /** 用户手势触发:打开 listRecents 返回的对应条目(必要时重新授权);成功返回 true。 */
   openRecent?(source: RecentSource, signal?: AbortSignal, onReading?: () => void): Promise<boolean>
-  /** 从最近列表移除第 id 项。 */
-  removeRecent?(id: number): Promise<void>
+  /** 从最近列表移除所选条目。 */
+  removeRecent?(source: RecentSource): Promise<void>
   /** 服务端模式返回真实下载 URL;浏览器模式返回 null(改用 exportToBlob)。 */
   exportUrl(format: string, scope?: string): string | null
   /** 生成导出文件的 Blob 与文件名(无可导出章节返回 null)。浏览器模式在客户端构建。 */

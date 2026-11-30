@@ -25,9 +25,10 @@ describe('serverApi 最近来源(顶栏「最近」入口)', () => {
     ])
   })
 
-  it('removeRecent 按下标移除并写回 localStorage', async () => {
+  it('removeRecent 按路径移除并写回 localStorage', async () => {
     saveBrowserConfig({ recentRoots: ['D:/a', 'D:/b', 'D:/c'] })
-    await api.removeRecent!(1)
+    const recents = await api.listRecents!()
+    await api.removeRecent!(recents[1])
     expect(loadBrowserConfig().recentRoots).toEqual(['D:/a', 'D:/c'])
   })
 

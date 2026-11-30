@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { App as AntdApp } from 'antd'
 import { RecentMenu } from '../../client/src/components/RecentMenu'
 import { api } from '../../client/src/api'
 import { useStore } from '../../client/src/store'
-import type { Backend } from '../../client/src/backend/types'
+import type { Backend, RecentSource } from '../../client/src/backend/types'
 
 // antd Popover/Trigger 依赖 ResizeObserver、List 依赖 matchMedia,jsdom 均未实现:补空实现。
 class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
@@ -62,6 +62,21 @@ describe('RecentMenu(顶栏最近打开)', () => {
     render(<RecentMenu />)
     fireEvent.click(screen.getByLabelText('最近打开'))
     expect(await screen.findByText('暂无最近打开')).toBeTruthy()
+  })
+
+  it('写入后的最近列表不被早先尚未完成的读取覆盖', async () => {
+    let finishOld: ((sources: RecentSource[]) => void) | undefined
+    const pending = new Promise<RecentSource[]>((resolve) => { finishOld = resolve })
+    const list = vi.spyOn(reqApi, 'listRecents').mockReturnValue(pending)
+    render(<RecentMenu />)
+    fireEvent.click(screen.getByLabelText('最近打开'))
+    list.mockResolvedValue([{ id: 0, name: '刚打开的书库', kind: 'directory' }])
+    act(() => { window.dispatchEvent(new Event('cv:recents')) })
+    expect(await screen.findByRole('button', { name: '刚打开的书库' })).toBeTruthy()
+
+    await act(async () => { finishOld?.([{ id: 0, name: '旧书库', kind: 'directory' }]) })
+
+    expect(screen.queryByRole('button', { name: '旧书库' })).toBeNull()
   })
 
   it('浏览器一直没有读到最近来源时可取消并重新选择', async () => {
